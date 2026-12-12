@@ -1,0 +1,113 @@
+name: CI
+
+# Keep the workflow named "CI" and the job named "test": the merge workflow and the
+# required status check on main both depend on those names.
+#
+# If you add a deploy job: merges made by the merge workflow don't start `push` runs, so a job
+# gated on github.event_name == 'push' never runs for them. After each merge the merge workflow
+# starts this workflow with workflow_dispatch instead; include that event in the deploy job's
+# if: when every merge should deploy (for example to staging).
+
+on:
+  pull_request:
+  push:
+    branches: [main, "milestone/**"]
+  # The merge workflow starts this on the milestone branch after each merge,
+  # so the combined code of all merged pull requests is tested.
+  workflow_dispatch:
+
+# Actions minutes are shared by all private repos and every job is billed as at least one minute,
+# so this file saves them (SETUP.md, section 3):
+# - A newer push to the same pull request cancels its older run. Runs on main and milestone
+#   branches are never cancelled, so every merge is tested.
+# - Pull requests always run install, lint, type check and tests; only the database steps can
+#   skip (DB_PATHS). Pull requests into main run everything.
+# - Docs-only pushes to a milestone branch skip the work, if the previous commit passed CI. Skip steps,
+#   never the whole job or workflow: a skipped workflow leaves the required "test" check
+#   pending forever and blocks the merge.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Files whose changes need the database tests on a pull request. Change to this app's
+      # (add the files that pin the database tool's version, such as package.json).
+      DB_PATHS: '^(supabase/|migrations/|db/|alembic/|\.github/workflows/)'
+      # A push to a milestone branch that changes only docs skips the work: files under DOCS_ONLY
+      # whose type is in DOCS_TYPES (a list of allowed types, so scripts and files with no extension
+      # count as code). Change both to what no linter or test of this app checks.
+      DOCS_ONLY: '^(docs/|workflow/)'
+      DOCS_TYPES: '\.(md|html|txt|png|jpe?g|gif|svg|webp)$'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # code=false: only on a push to a milestone branch where every changed file is docs (above)
+      #   and the previous commit passed CI on that branch. Pull requests never skip lint or tests.
+      # db=false: only on a pull request into a milestone branch that touches nothing in DB_PATHS.
+      #   Pull requests into main and the run after each merge always run everything.
+      # --no-renames: a moved file shows both its old and new path, so a move can't hide code.
+      - name: What changed
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          db=true; code=true
+          code_files() { while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            [[ "$f" =~ $DOCS_ONLY && "$f" =~ $DOCS_TYPES ]] || printf '%s\n' "$f"
+          done <<<"$1"; }
+          if [ "$EVENT" = pull_request ] && [[ "$BASE_REF" == milestone/* ]]; then
+            # HEAD is the pull request merged into its base; HEAD^1 is the base.
+            if files=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$files" ]; then
+              grep -qE "$DB_PATHS" <<<"$files" || db=false
+            fi
+          elif [ "$EVENT" = push ] && [[ "$REF_NAME" == milestone/* ]] && ! grep -q '^0*$' <<<"$BEFORE"; then
+            if files=$(git diff --no-renames --name-only "$BEFORE" HEAD) && [ -n "$files" ] \
+              && [ -z "$(code_files "$files")" ]; then
+              # Docs only: skip if the previous commit passed CI on this branch (a push or the run after
+              # a merge, not a pull request run). If that can't be checked, run everything.
+              passed=$(gh run list --workflow CI --commit "$BEFORE" --branch "$REF_NAME" --json conclusion,event -q 'map(select(.conclusion == "success" and (.event == "push" or .event == "workflow_dispatch"))) | length' || echo 0)
+              if [ "${passed:-0}" -gt 0 ]; then code=false; fi
+            fi
+          fi
+          { echo "code=$code"; echo "db=$db"; } >> "$GITHUB_OUTPUT"
+          echo "code=$code db=$db"
+          [ "$code" = true ] || echo "::notice title=Docs only::Only docs changed and the previous commit passed CI: skipping the work. The test check still passes."
+
+      # Give every step below `if: steps.changes.outputs.code == 'true'`, and the database steps
+      # `if: steps.changes.outputs.code == 'true' && steps.changes.outputs.db == 'true'`.
+      # Cache big downloads (for example Docker images for a local database) when the tool supports it.
+
+      # TODO: replace the placeholder BEFORE the first threads start (SETUP.md, section 7, step 3).
+      # 1. Install, lint, type check (if the language has one) and test, using the same commands
+      #    as CLAUDE.md.
+      # 2. If the app has a database, run the database tests against a real one (a service
+      #    container, or the database tool's local mode), so access rules and migrations are tested.
+      # 3. Start the app for real and check it answers. Tests use fakes, so a setup that was
+      #    never started can pass every test and still crash on first run. For example:
+      #
+      #      - name: Start the app
+      #        run: docker compose up -d --build --wait
+      #      - name: Check it answers
+      #        run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8000/health
+      #      - name: Logs and stop
+      #        if: always()
+      #        run: docker compose logs && docker compose down -v
+      #
+      # Until then this job passes (with a warning) so the workflow can be tested end to end.
+      - name: Placeholder
+        if: steps.changes.outputs.code == 'true'
+        run: echo "::warning::CI is still the placeholder and tests nothing. Replace it before the first threads start."

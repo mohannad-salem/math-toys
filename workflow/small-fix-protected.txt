@@ -1,0 +1,5 @@
+# Extra paths a small fix must not touch, one grep -E pattern per line (the merge workflow reads this file from main).
+# The kit already protects .github/, .claude/, CLAUDE.md, workflow/, docs/ and migrations.
+# Examples:
+# ^src/auth/
+# ^src/payments/
