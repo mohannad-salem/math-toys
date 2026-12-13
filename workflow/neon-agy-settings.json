@@ -1,0 +1,24 @@
+{
+  "trustedWorkspaces": ["C:\\Users\\Mohannad\\Desktop\\My Projects\\math-toys-worktrees"],
+  "permissions": {
+    "allow": [
+      "command(regex:git (status|diff|log|show|add|commit|restore|rm|mv)( [^;&|`$<>()\r\n]*)?)",
+      "command(regex:(npm|npm\\.cmd|node)( [^;&|`$<>()\r\n]*)?)",
+      "command(regex:(Get-ChildItem|Get-Content|Select-String|Test-Path|ls|dir|cat|type)( ([A-Za-z0-9_*,=-]|\\.[A-Za-z0-9_*,=/\\\\-])(\\.?[A-Za-z0-9_*,=/\\\\-])*\\.?)*)"
+    ],
+    "deny": [
+      "command(regex:.*\\bgit (-[^ ]+ )*push\\b.*)",
+      "command(regex:.*\\bgit (-[^ ]+ )*(config|remote|worktree|checkout|switch|reset|rebase|fetch|pull|clone)\\b.*)",
+      "command(regex:.*\\bgh\\b.*)",
+      "command(regex:.*\\bcurl\\b.*)",
+      "command(regex:.*(Invoke-WebRequest|Invoke-RestMethod|iwr|irm)\\b.*)",
+      "command(regex:.*\\bnpx\\b.*)",
+      "command(regex:.*\\bdocker\\b.*)",
+      "command(regex:.*\\bwrangler\\b.*)",
+      "command(regex:.*\\bnpm(\\.cmd)?( .*)? (exec|x|publish|unpublish|login|logout|adduser|config|set|token|owner|access|profile|whoami|link|pkg)\\b.*)",
+      "command(regex:.*\\bnpm(\\.cmd)?( .*)? (-g|--global|--location=global)\\b.*)",
+      "command(regex:.*\\.env\\b.*)",
+      "mcp(*)"
+    ]
+  }
+}

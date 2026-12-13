@@ -2,6 +2,8 @@
 
 Mohannad is the architect. Agents do most of the building. Mohannad signs off at two gates: plan and milestone. If the app gets deployed somewhere, he also signs off on each deploy (an optional third gate).
 
+> **In this repo the builder is hybrid (2026-12-12).** Each ticket is built by Gemini 4 Neon (label `builder-neon`, the default; Claude runs it with `/dispatch-neon <issue>`, checks its commits, pushes and opens the pull request) or by a Claude thread in the Project (label `builder-claude`). Planning uses `/plan-feature` issues for both. Read workflow/neon.md for choosing, starting and switching builders; for Neon tickets it replaces the thread steps below. Reviews, CI, the merge workflow, gate 2 and Codex work as written here.
+
 Threads and their coordinator run in a Claude Code Project: the coordinator is the Project's main conversation, and each thread builds one ticket in the cloud. Cloud threads read CLAUDE.md but not .claude/settings.json, hooks or skills, so their rules live in the project instructions (workflow/project-instructions.md) and in CLAUDE.md. The real protection for `main` is the GitHub ruleset, not the instructions.
 
 ## The loop for one feature
@@ -71,7 +73,8 @@ Your consultant sets these up: the design partner can't edit `.claude/`.
 | `reviewer-approved` | Passed review; the merge workflow merges it once CI passes. Removed automatically by any new push |
 | `changes-requested` | Reviewer found fixable problems |
 | `needs-decision` | A design question only Mohannad can answer; the reviewer skips the PR until it is removed |
-| `ticket`, `ready`, `in-progress` | Only used by the fallback commands (`/plan-feature`, `/dispatch-workers`) |
+| `ticket`, `ready`, `in-progress` | Used by `/plan-feature`, `/dispatch-workers` and, in this repo, `/dispatch-neon` |
+| `builder-neon`, `builder-claude` | This repo only: which builder a ticket uses (workflow/neon.md). Claude sets them; Mohannad decides |
 
 Only the reviewer sets `reviewer-approved` and `changes-requested`. Threads never do.
 
