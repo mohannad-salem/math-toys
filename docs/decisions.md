@@ -10,6 +10,7 @@ When a milestone is finished, the design partner's "milestone close" session mov
 
 ## Rules in force
 
+- D-021: Fonts are stored in the project and never loaded from Google Fonts or any other site: Fontsource npm packages as development dependencies (Archivo variable with width and weight axes, Public Sans 400 and 600, IBM Plex Mono 400 and 500), bundled by Vite into the built site. (page-frame-fourier)
 - D-020: No haptics (vibration) anywhere in the app. (project-design)
 - D-019: Every toy shows "Loading the exhibit…" on its stage while its code loads, and on failure (offline included) "This exhibit didn't load. Check your connection, then try again." with a main-style Try again button that retries. (project-design)
 - D-018: The page follows the device's theme until the visitor uses the switch; their choice is saved in `localStorage` (`math-toys-theme`) and applied before the page first draws. (project-design)
@@ -44,6 +45,13 @@ Decision: what Mohannad chose
 Why: his reason, in a sentence or two
 Applies to: which parts of the app this rule covers
 ```
+
+## D-021: Fonts are stored in the project (2026-12-13)
+Question: where do the page's fonts come from? (raised by Mohannad, page-frame-fourier milestone)
+Options considered: A. store the font files in the project with Fontsource npm packages; B. load them from Google Fonts or another font site.
+Decision: A. The Fontsource packages are development dependencies, and Vite bundles the font files into the built site: Archivo variable (`@fontsource-variable/archivo`, with the width and weight axes), Public Sans 400 and 600 (`@fontsource/public-sans`), and IBM Plex Mono 400 and 500 (`@fontsource/ibm-plex-mono`). Nothing is loaded from Google Fonts or any other site.
+Why: the page never contacts another site, so there are no privacy questions, and it loads faster, which helps the Lighthouse score (D-005).
+Applies to: the page's fonts and styles, `package.json`, and the architecture stack table.
 
 ## D-020: No haptics (2026-12-12)
 Question: does the app use haptics (vibration on touch)? (open line in docs/design.md, before the first milestone)

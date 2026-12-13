@@ -42,7 +42,7 @@ Neon never changes these: `docs/`, `.github/`, `.claude/`, `workflow/`, `CLAUDE.
 
 The scaffold ticket is the one exception: it creates those tool files and scripts (what the top of `.github/workflows/ci.yml` lists). Claude reads each of them line by line before pushing. After the scaffold has merged they are protected.
 
-Libraries: the stack table in docs/architecture.md is the list (React, KaTeX, Vite, TypeScript, Vitest, Playwright with axe, ESLint with typescript-eslint), plus their usual companion packages for development only (type packages, the Vite React plugin, ESLint plugins and configs, a test DOM such as jsdom). Runtime dependencies are only `react`, `react-dom` and `katex`, because every one counts against the 150 KB budget. Drawing and plot libraries are never allowed (CLAUDE.md). If Neon's `package.json` diff adds anything else, Claude pushes nothing and tells Mohannad: a new library needs a decision first.
+Libraries: the stack table in docs/architecture.md is the list (React, KaTeX, Vite, TypeScript, Vitest, Playwright with axe, ESLint with typescript-eslint), plus their usual companion packages for development only (type packages, the Vite React plugin, ESLint plugins and configs, a test DOM such as jsdom). The Fontsource font packages in D-021 are allowed as development dependencies. Runtime dependencies are only `react`, `react-dom` and `katex`, because every one counts against the 150 KB budget. Drawing and plot libraries are never allowed (CLAUDE.md). If Neon's `package.json` diff adds anything else, Claude pushes nothing and tells Mohannad: a new library needs a decision first.
 
 ## The prompt Neon gets (Claude fills in the brackets)
 
@@ -94,8 +94,14 @@ Finish with: what you built, the test and lint summary lines, anything the revie
 - Neon stops on real design gaps and lists options. Open the pull request with `needs-decision` and the options, explain them to Mohannad with a recommendation, and give him one paste-ready "Record a decision, nothing else: ..." message for `design.ps1`. Then merge the updated docs into the pull request branch, send Neon back, remove the label and push (only a push restarts review).
 - Give Neon this project's known pitfalls in its prompt as they turn up. Record them here.
 
+## Lessons from math-toys (built in above)
+
+- Neon picks package versions from its training, one or two majors old (the scaffold first used Vite 6, Vitest 3, ESLint 9 and TypeScript 5, and Vitest 3 carried critical npm audit advisories). Run `npm outdated` and `npm audit` in the worktree before pushing, and name the current major versions in the prompt of any ticket that adds packages. TypeScript stays below the newest version typescript-eslint supports (6.0 in December 2026).
+- After a version bump, the old `package-lock.json` makes `npm install` fail with ERESOLVE. Neon can't delete files, so Claude removes `package-lock.json` and `node_modules` in the worktree first.
+- When an npm command fails, Neon tries to read npm's log in AppData, outside its folder. That read is refused and ends the run. The prompt says: never read files outside your folder, the terminal error is enough.
+- `npm ci` on npm 11 warns that esbuild's install script isn't approved (allowScripts). Vite builds and tests still work.
+
 ## Still to confirm in this repo
 
-- Node 26 in PowerShell (the PC had Node 22 on 2026-12-12; `engines` and `.nvmrc` pin 26).
-- The first Neon ticket end to end (the scaffold): `npm.cmd` in Neon's shell, the allow rules, and Playwright's browser install.
+- Confirmed 2026-12-13: Node 26.15.0 and npm 11 in PowerShell; the scaffold ran end to end with `npm.cmd` and the allow rules; Playwright's Chromium was already installed on this PC, so Neon ran the browser tests itself.
 - A switch mid-ticket in each direction.

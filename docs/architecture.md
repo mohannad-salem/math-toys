@@ -11,6 +11,7 @@ Keep this to 1 or 2 pages. Test: if two workers read this and built separate fea
 | Language | TypeScript in strict mode | Catches type mistakes before the code runs (D-010). |
 | UI | React | Page, controls and folded sections. It's the most-asked skill in junior web job ads, so reviewers read it easily (D-010). |
 | Drawing | Canvas 2D for Fourier, Matrix, Taylor and Galton; one raw WebGL 2 shader for Mandelbrot and Julia, with a float32 / emulated float64 switch | No drawing libraries. Engines draw directly (D-011, D-013). |
+| Fonts | Fontsource npm packages, as development dependencies: Archivo variable (width and weight axes), Public Sans 400 and 600, IBM Plex Mono 400 and 500 | Vite bundles the font files into the built site. Never loaded from Google Fonts or any other site, so the page contacts no other site and loads faster (D-021). |
 | Equations | KaTeX, with MathML output | Screen readers can read MathML. Loaded with each toy, not in the first download (D-013). |
 | Unit tests | Vitest | Tests every function in each toy's `math.ts` (D-013). |
 | Browser tests | Playwright, plus axe accessibility checks, in CI | Checks the page in a real browser, and finds accessibility errors (D-005, D-013). |
