@@ -18,4 +18,10 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Add stack specific entries (node_modules/, dist/, __pycache__/ ...) once the stack is chosen.
+# Stack-specific entries
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
