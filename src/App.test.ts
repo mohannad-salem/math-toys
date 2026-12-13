@@ -4,6 +4,8 @@ import path from 'node:path';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
+import playwrightConfig from '../playwright.config';
+import vitestConfig from '../vitest.config';
 import { App } from './App';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -65,5 +67,115 @@ describe('Blank page and scaffold configuration', () => {
     expect(existsSync(path.join(repoRoot, 'wrangler.json'))).toBe(false);
     expect(existsSync(path.join(repoRoot, 'wrangler.jsonc'))).toBe(false);
     expect(existsSync(path.join(repoRoot, '.npmrc'))).toBe(false);
+  });
+
+  it('allows only the stack-table and companion devDependencies in package.json', () => {
+    const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as {
+      devDependencies?: Record<string, string>;
+    };
+
+    const allowedDevDependencies = [
+      '@axe-core/playwright',
+      '@eslint/js',
+      '@playwright/test',
+      '@types/node',
+      '@types/react',
+      '@types/react-dom',
+      '@vitejs/plugin-react',
+      'eslint',
+      'eslint-plugin-react-hooks',
+      'eslint-plugin-react-refresh',
+      'globals',
+      'jsdom',
+      'typescript',
+      'typescript-eslint',
+      'vite',
+      'vitest',
+    ];
+
+    expect(Object.keys(pkg.devDependencies ?? {}).sort()).toEqual(allowedDevDependencies);
+  });
+
+  it('keeps Vitest and Playwright test discovery apart', () => {
+    const vitestInclude = vitestConfig.test?.include ?? [];
+    const vitestExclude = vitestConfig.test?.exclude ?? [];
+
+    expect(vitestInclude.length).toBeGreaterThan(0);
+    expect(vitestExclude.length).toBeGreaterThan(0);
+
+    const e2eSamples = ['e2e/smoke.spec.ts', 'e2e/nested/example.spec.ts'];
+    for (const file of e2eSamples) {
+      expect(vitestInclude.some((pattern) => path.posix.matchesGlob(file, pattern))).toBe(false);
+      expect(vitestExclude.some((pattern) => path.posix.matchesGlob(file, pattern))).toBe(true);
+    }
+
+    const unitSamples = ['src/App.test.ts', 'scripts/check-budget.test.ts'];
+    for (const file of unitSamples) {
+      expect(vitestInclude.some((pattern) => path.posix.matchesGlob(file, pattern))).toBe(true);
+      expect(vitestExclude.some((pattern) => path.posix.matchesGlob(file, pattern))).toBe(false);
+    }
+
+    expect(playwrightConfig.testDir).toBeTruthy();
+    const resolvedTestDir = path.resolve(repoRoot, playwrightConfig.testDir ?? '');
+    expect(resolvedTestDir).toBe(path.join(repoRoot, 'e2e'));
+    expect(path.relative(resolvedTestDir, path.join(repoRoot, 'src')).startsWith('..')).toBe(true);
+    expect(path.relative(resolvedTestDir, path.join(repoRoot, 'scripts')).startsWith('..')).toBe(
+      true,
+    );
+
+    const rawTestMatch = playwrightConfig.testMatch;
+    const playwrightPatterns = Array.isArray(rawTestMatch)
+      ? rawTestMatch
+      : rawTestMatch !== undefined
+        ? [rawTestMatch]
+        : [];
+    expect(playwrightPatterns.length).toBeGreaterThan(0);
+
+    const matchesPlaywright = (file: string): boolean =>
+      playwrightPatterns.some((pattern) =>
+        pattern instanceof RegExp ? pattern.test(file) : path.posix.matchesGlob(file, pattern),
+      );
+
+    for (const file of ['App.test.ts', 'src/App.test.ts', 'scripts/check-budget.test.ts']) {
+      expect(matchesPlaywright(file)).toBe(false);
+    }
+    expect(matchesPlaywright('smoke.spec.ts')).toBe(true);
+  });
+
+  it('has only the test job in CI and no wrangler or secrets references', () => {
+    const ciYml = readFileSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+    const lines = ciYml.split(/\r?\n/);
+    const jobsHeaderIndex = lines.findIndex((line) => /^jobs:\s*(?:#.*)?$/.test(line));
+    expect(jobsHeaderIndex).toBeGreaterThan(-1);
+
+    const jobNames: string[] = [];
+    let jobIndent: number | null = null;
+    for (let i = jobsHeaderIndex + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (/^\s*(?:#.*)?$/.test(line)) {
+        continue;
+      }
+      if (/^\S/.test(line)) {
+        break;
+      }
+      const indentMatch = /^( +)/.exec(line);
+      if (!indentMatch) {
+        break;
+      }
+      const indent = indentMatch[1].length;
+      if (jobIndent === null) {
+        jobIndent = indent;
+      }
+      if (indent === jobIndent) {
+        const keyMatch = /^([A-Za-z0-9_-]+):\s*(?:#.*)?$/.exec(line.slice(indent));
+        if (keyMatch) {
+          jobNames.push(keyMatch[1]);
+        }
+      }
+    }
+
+    expect(jobNames).toEqual(['test']);
+    expect(ciYml).not.toMatch(/wrangler/i);
+    expect(ciYml).not.toContain('secrets.');
   });
 });
