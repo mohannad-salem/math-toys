@@ -7,6 +7,19 @@ name: CI
 # gated on github.event_name == 'push' never runs for them. After each merge the merge workflow
 # starts this workflow with workflow_dispatch instead; include that event in the deploy job's
 # if: when every merge should deploy (for example to staging).
+#
+# What the app code must provide for this file (thread 1, the scaffold, sets these up):
+# - package.json at the repo root with "engines": { "node": ">=26" }, package-lock.json committed
+#   (CI installs with `npm ci`), and .nvmrc holding the Node version (D-015).
+# - Scripts: lint (ESLint), typecheck (tsc --noEmit), test (Vitest, runs once), build (Vite),
+#   preview (vite preview, serves the built site), check:budget, test:e2e.
+# - check:budget: fails when the first download (the page frame's JS and CSS, before any toy
+#   code) is 150 KB or more compressed (D-005). Run after build.
+# - test:e2e: Playwright (Chromium only) with axe, in both themes. When PLAYWRIGHT_BASE_URL is set,
+#   it tests that address and starts nothing; otherwise it starts its own preview server.
+# - `npm run preview -- --port 4173 --strictPort` serves the built site at http://localhost:4173/.
+# - Nothing here needs a secret. There is no database, so there are no database steps.
+# - Lighthouse (95+, D-005) and the 60 fps check are Mohannad's hand test before a deploy, not CI.
 
 on:
   pull_request:
@@ -38,9 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      # Files whose changes need the database tests on a pull request. Change to this app's
-      # (add the files that pin the database tool's version, such as package.json).
-      DB_PATHS: '^(supabase/|migrations/|db/|alembic/|\.github/workflows/)'
+      # This app has no database (out of scope in docs/brief.md), so nothing uses db below.
+      DB_PATHS: '^(\.github/workflows/)'
       # A push to a milestone branch that changes only docs skips the work: files under DOCS_ONLY
       # whose type is in DOCS_TYPES (a list of allowed types, so scripts and files with no extension
       # count as code). Change both to what no linter or test of this app checks.
@@ -83,31 +95,71 @@ jobs:
               if [ "${passed:-0}" -gt 0 ]; then code=false; fi
             fi
           fi
+          # Before the scaffold (thread 1) there is no app to test. Pushes to a milestone branch then
+          # pass with a notice; a pull request never skips, so it must add package.json.
+          if [ "$code" = true ] && [ ! -f package.json ] && [ "$EVENT" != pull_request ]; then
+            code=false; no_app=true
+            echo "::notice title=No app yet::No package.json yet, so there is nothing to test. Thread 1 (the scaffold) adds it."
+          fi
           { echo "code=$code"; echo "db=$db"; } >> "$GITHUB_OUTPUT"
           echo "code=$code db=$db"
-          [ "$code" = true ] || echo "::notice title=Docs only::Only docs changed and the previous commit passed CI: skipping the work. The test check still passes."
+          [ "$code" = true ] || [ "${no_app:-false}" = true ] || echo "::notice title=Docs only::Only docs changed and the previous commit passed CI: skipping the work. The test check still passes."
 
-      # Give every step below `if: steps.changes.outputs.code == 'true'`, and the database steps
-      # `if: steps.changes.outputs.code == 'true' && steps.changes.outputs.db == 'true'`.
-      # Cache big downloads (for example Docker images for a local database) when the tool supports it.
-
-      # TODO: replace the placeholder BEFORE the first threads start (SETUP.md, section 7, step 3).
-      # 1. Install, lint, type check (if the language has one) and test, using the same commands
-      #    as CLAUDE.md.
-      # 2. If the app has a database, run the database tests against a real one (a service
-      #    container, or the database tool's local mode), so access rules and migrations are tested.
-      # 3. Start the app for real and check it answers. Tests use fakes, so a setup that was
-      #    never started can pass every test and still crash on first run. For example:
-      #
-      #      - name: Start the app
-      #        run: docker compose up -d --build --wait
-      #      - name: Check it answers
-      #        run: curl --fail --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8000/health
-      #      - name: Logs and stop
-      #        if: always()
-      #        run: docker compose logs && docker compose down -v
-      #
-      # Until then this job passes (with a warning) so the workflow can be tested end to end.
-      - name: Placeholder
+      # Every step below has `if: steps.changes.outputs.code == 'true'`. The commands match CLAUDE.md.
+      - name: Set up Node (version from .nvmrc)
         if: steps.changes.outputs.code == 'true'
-        run: echo "::warning::CI is still the placeholder and tests nothing. Replace it before the first threads start."
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        if: steps.changes.outputs.code == 'true'
+        run: npm ci
+
+      - name: Lint
+        if: steps.changes.outputs.code == 'true'
+        run: npm run lint
+
+      - name: Type check
+        if: steps.changes.outputs.code == 'true'
+        run: npm run typecheck
+
+      - name: Unit tests
+        if: steps.changes.outputs.code == 'true'
+        run: npm test
+
+      - name: Build
+        if: steps.changes.outputs.code == 'true'
+        run: npm run build
+
+      - name: First-load budget (under 150 KB, D-005)
+        if: steps.changes.outputs.code == 'true'
+        run: npm run check:budget
+
+      # Tests can pass on a site that never actually serves. Serve the real build and check it answers.
+      - name: Start the built site
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          nohup npm run preview -- --port 4173 --strictPort > "$RUNNER_TEMP/site.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/site.pid"
+
+      - name: Check it answers
+        if: steps.changes.outputs.code == 'true'
+        run: curl --fail --silent --show-error --output /dev/null --retry 15 --retry-delay 2 --retry-all-errors http://localhost:4173/
+
+      - name: Install the Playwright browser
+        if: steps.changes.outputs.code == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser and accessibility tests (Playwright + axe)
+        if: steps.changes.outputs.code == 'true'
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:4173
+        run: npm run test:e2e
+
+      - name: Site log and stop
+        if: always() && steps.changes.outputs.code == 'true'
+        run: |
+          cat "$RUNNER_TEMP/site.log" 2>/dev/null || true
+          [ -f "$RUNNER_TEMP/site.pid" ] && kill "$(cat "$RUNNER_TEMP/site.pid")" 2>/dev/null || true
