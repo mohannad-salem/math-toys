@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Toys · Direction 1: Lab notebook (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Source+Sans+3:wght@400;600&family=Caveat:wght@600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* ---------- Tokens: light and dark ---------- */
+:root {
+  --bg:#f5efe0; --surface:#fbf8ef; --card:#fffdf6; --ink:#1e2a44; --muted:#58607a; --line:#cdbf9c;
+  --blue:#1d4ea0; --on-blue:#ffffff; --red:#b3341d; --margin:#d9786a;
+  --grid-minor:rgba(60,100,160,.09); --grid-major:rgba(60,100,160,.18); --card-line:rgba(60,100,160,.16);
+  --success:#2f6b2f; --warning:#8a5a00; --error:#b3341d;
+  --fx-ghost:rgba(30,42,68,.30); --fx-circle:rgba(29,78,160,.32); --fx-arm:rgba(30,42,68,.65);
+  --fx-trace:#b3341d; --fx-tip:#b3341d; --fx-grid:transparent; --fx-axis:transparent; --fx-glow:0;
+  --head:"Fraunces",Georgia,serif; --body:"Source Sans 3",system-ui,sans-serif; --hand:"Caveat",cursive; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+:root[data-theme="dark"] {
+  --bg:#141a28; --surface:#1b2233; --card:#1e2638; --ink:#ece5d3; --muted:#a6abbb; --line:#3a4359;
+  --blue:#8fb1ff; --on-blue:#141a28; --red:#ff8a6e; --margin:#9a4a40;
+  --grid-minor:rgba(150,180,230,.06); --grid-major:rgba(150,180,230,.12); --card-line:rgba(150,180,230,.10);
+  --success:#8fd18f; --warning:#f0bd5a; --error:#ff8a6e;
+  --fx-ghost:rgba(236,229,211,.28); --fx-circle:rgba(143,177,255,.34); --fx-arm:rgba(236,229,211,.7);
+  --fx-trace:#ff8a6e; --fx-tip:#ff8a6e; --fx-glow:0;
+  color-scheme:dark;
+}
+
+/* ---------- Mockup shell (not part of the design) ---------- */
+* { box-sizing:border-box; }
+html, body { margin:0; }
+body { background:#24252a; color:#e8e8ea; font:14px/1.4 system-ui,sans-serif; }
+.shell-bar { display:flex; flex-wrap:wrap; gap:6px 24px; align-items:baseline; padding:14px 20px; }
+.shell-bar h1 { font-size:15px; margin:0; font-weight:600; }
+.shell-bar p { margin:0; color:#a9abb3; }
+.views { display:flex; gap:20px; padding:0 20px 20px; align-items:flex-start; }
+.view { display:grid; gap:6px; min-width:0; }
+.view > span { font-size:12px; color:#a9abb3; letter-spacing:.04em; }
+.view.desktop { flex:1 1 auto; }
+.view.phone { flex:0 0 auto; }
+.frame { height:calc(100vh - 90px); min-height:560px; overflow:auto; border-radius:10px; background:var(--bg); }
+.phone .frame { width:410px; border-radius:34px; border:10px solid #0d0d0f; }
+@media (max-width:1000px) { .views { flex-direction:column; } .view.desktop { width:100%; } .view.desktop .frame { height:720px; } .phone .frame { height:780px; } }
+
+/* ---------- The site ---------- */
+.site {
+  container:site / inline-size; position:relative; min-height:100%;
+  color:var(--ink); font:17px/1.55 var(--body);
+  background-color:var(--bg);
+  background-image:
+    linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid-minor) 1px, transparent 1px), linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+  background-size:100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  padding:0 18px 32px;
+}
+@container site (min-width:760px) {
+  .site { padding:0 40px 48px 84px; }
+}
+.margin-line { display:none; }
+@container site (min-width:760px) {
+  .margin-line { display:block; position:absolute; top:0; bottom:0; left:56px; width:2px; background:var(--margin); opacity:.7; }
+}
+.site a { color:var(--blue); }
+.site :focus-visible { outline:2.5px solid var(--blue); outline-offset:3px; }
+
+.top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 20px; padding:18px 0 10px; border-bottom:1.5px solid var(--line); }
+.brand { font:650 22px/1 var(--head); color:var(--ink) !important; text-decoration:none; display:grid; gap:4px; }
+.brand-sub { font:600 18px/1 var(--hand); color:var(--red); }
+.toc { display:flex; gap:2px; order:3; width:100%; overflow-x:auto; }
+.toc a { font:600 15px/1 var(--body); color:var(--muted); text-decoration:none; padding:12px 10px; white-space:nowrap; border-radius:4px; }
+.toc a[aria-current="true"] { color:var(--ink); background:var(--surface); box-shadow:inset 0 -2px 0 var(--red); }
+.theme { margin-left:auto; }
+@container site (min-width:760px) { .toc { order:0; width:auto; margin-left:auto; } .theme { margin-left:0; } }
+
+.intro { padding:28px 0 8px; }
+.intro h1 { font:650 clamp(34px,7cqi,58px)/1.05 var(--head); margin:0 0 10px; letter-spacing:-.01em; }
+.squiggle { text-decoration:underline wavy var(--red) 2px; text-underline-offset:9px; }
+.intro p { margin:0; max-width:52ch; color:var(--muted); font-size:18px; }
+
+.toy { padding-top:28px; }
+.toy-head { display:grid; gap:2px; margin-bottom:16px; }
+.fig { font:600 26px/1 var(--hand); color:var(--red); }
+.toy-head h2 { font:650 30px/1.1 var(--head); margin:0; }
+.sub { margin:4px 0 0; color:var(--muted); }
+
+.toy-body { display:grid; gap:24px; }
+@container site (min-width:760px) { .toy-body { grid-template-columns:minmax(0,1.45fr) minmax(290px,1fr); align-items:start; gap:36px; } }
+.stage { display:grid; gap:14px; min-width:0; }
+
+.predict { border-left:3px solid var(--red); padding:2px 0 2px 14px; display:grid; gap:8px; }
+.tag { font:600 24px/1 var(--hand); color:var(--red); }
+.q { margin:0; font:500 19px/1.35 var(--head); }
+.guesses { display:flex; gap:8px; flex-wrap:wrap; }
+.reply { margin:0; min-height:1.5em; color:var(--muted); font-size:15px; }
+
+.canvas-wrap { position:relative; aspect-ratio:1/1; border:1.5px solid var(--ink); border-radius:3px; background:color-mix(in srgb, var(--bg) 55%, transparent); }
+@container site (min-width:760px) { .canvas-wrap { aspect-ratio:4/3; } }
+.canvas-wrap canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; }
+.canvas-wrap canvas.drawing { touch-action:none; cursor:crosshair; }
+.hint { position:absolute; left:12px; right:12px; bottom:12px; margin:0; padding:8px 12px; background:var(--card); border:1.5px dashed var(--red); color:var(--ink); font-size:15px; border-radius:3px; }
+
+.controls { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; }
+.range { display:flex; align-items:center; gap:12px; flex:1 1 240px; font-size:15px; color:var(--muted); }
+.range b { color:var(--ink); font-family:var(--mono); font-weight:500; }
+.range input { flex:1; min-width:120px; min-height:44px; accent-color:var(--blue); }
+.shapes { display:flex; flex-wrap:wrap; gap:8px; }
+
+.btn, .chip { font:600 15px/1 var(--body); min-height:44px; min-width:44px; padding:0 16px; border:1.5px solid var(--ink); background:var(--surface); color:var(--ink); border-radius:4px; cursor:pointer; }
+.btn:hover, .chip:hover { background:var(--card); }
+.btn.main { background:var(--ink); color:var(--bg); }
+.btn.ghost { background:transparent; border-color:var(--line); }
+.chip[aria-pressed="true"], .btn[aria-pressed="true"] { background:var(--blue); color:var(--on-blue); border-color:var(--blue); }
+
+.notes { display:grid; gap:16px; min-width:0; }
+.notes h3 { font:650 20px/1.2 var(--head); margin:0 0 6px; }
+.notes p { margin:0 0 10px; }
+details { border-top:1.5px solid var(--line); padding-top:10px; }
+summary { cursor:pointer; font:650 19px/1.3 var(--head); list-style:none; display:flex; justify-content:space-between; align-items:center; min-height:44px; }
+summary::-webkit-details-marker { display:none; }
+summary::after { content:"+"; font:600 26px/1 var(--hand); color:var(--red); }
+details[open] > summary::after { content:"–"; }
+.eq { font:italic 20px/1.4 Georgia,serif; text-align:center; padding:6px 0; }
+
+details.cs { border:1.5px solid var(--line); border-radius:3px; padding:6px 16px 14px; background-color:var(--card);
+  background-image:linear-gradient(var(--card) 46px, transparent 46px), repeating-linear-gradient(transparent 0 25px, var(--card-line) 25px 26px);
+  box-shadow:0 1px 0 var(--line), 2px 3px 0 color-mix(in srgb, var(--line) 45%, transparent); position:relative; }
+details.cs::before { content:""; position:absolute; top:-9px; left:50%; width:80px; height:18px; transform:translateX(-50%) rotate(-2deg); background:color-mix(in srgb, var(--margin) 30%, transparent); }
+.cs summary { font-size:18px; }
+.meter { display:grid; gap:4px; margin:6px 0 12px; }
+.meter-row { display:flex; justify-content:space-between; font-size:15px; }
+.meter-row b { font:500 15px var(--mono); }
+.bar { height:8px; border:1.5px solid var(--ink); border-radius:2px; overflow:hidden; }
+.bar i { display:block; height:100%; width:0; background:var(--blue); transition:width .3s; }
+.meter small { color:var(--muted); font-size:13px; }
+.cs dl { margin:0; display:grid; gap:6px; }
+.cs dl div { display:grid; grid-template-columns:96px 1fr; gap:8px; font-size:14.5px; }
+.cs dt { font:600 13px/1.6 var(--body); color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.cs dd { margin:0; font-family:var(--mono); font-size:13.5px; }
+.aside { font:600 20px/1.2 var(--hand); color:var(--red); margin:12px 0 0 !important; }
+
+.ad { margin:48px 0 8px; display:grid; justify-items:center; gap:6px; }
+.ad-label { font:600 12px/1 var(--body); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.ad-box { width:728px; max-width:100%; height:90px; display:grid; place-items:center; border:1.5px dashed var(--muted); border-radius:3px; background:color-mix(in srgb, var(--surface) 70%, transparent); color:var(--muted); font:13px var(--mono); text-align:center; padding:0 8px; }
+.ad-size::after { content:"728 × 90"; }
+@container site (max-width:759px) { .ad-box { width:320px; height:100px; } .ad-size::after { content:"320 × 100"; } }
+
+.next { opacity:.9; }
+.next-body { display:grid; gap:16px; align-items:center; }
+@container site (min-width:760px) { .next-body { grid-template-columns:220px 1fr; } }
+.next svg { width:100%; max-width:220px; border:1.5px solid var(--ink); border-radius:3px; }
+.soon { font:600 22px/1.2 var(--hand); color:var(--red); }
+
+.foot { margin-top:48px; padding-top:14px; border-top:1.5px solid var(--line); font-size:14px; color:var(--muted); display:flex; flex-wrap:wrap; gap:6px 18px; }
+@media (prefers-reduced-motion:reduce) { .bar i { transition:none; } }
+</style>
+</head>
+<body>
+<div class="shell-bar">
+  <h1>Direction 1 of 3 · Lab notebook</h1>
+  <p>Mockup. The Fourier toy runs for real in both frames; the matrix toy and the ad are placeholders. Use the page's own Dark button to see the dark theme.</p>
+</div>
+<div class="views">
+  <div class="view desktop"><span>DESKTOP</span><div class="frame" data-mount></div></div>
+  <div class="view phone"><span>PHONE · 390 px</span><div class="frame" data-mount></div></div>
+</div>
+
+<template id="page">
+<div class="site">
+  <div class="margin-line" aria-hidden="true"></div>
+  <header class="top">
+    <a class="brand" href="#">Math Toys <span class="brand-sub">a notebook of moving ideas</span></a>
+    <nav class="toc" aria-label="Toys">
+      <a href="#" aria-current="true">1 Fourier</a><a href="#">2 Matrix</a><a href="#">3 Taylor</a><a href="#">4 Mandelbrot</a><a href="#">5 Galton</a>
+    </nav>
+    <button class="btn ghost theme" data-theme-toggle type="button">Dark</button>
+  </header>
+
+  <section class="intro">
+    <h1>Maths you can <span class="squiggle">poke</span>.</h1>
+    <p>Five small toys. Each one asks you to guess first, then lets you play and see why.</p>
+  </section>
+
+  <section class="toy" data-toy="fourier" aria-label="Fourier epicycles">
+    <div class="toy-head">
+      <span class="fig">Fig. 1</span>
+      <h2>Fourier epicycles</h2>
+      <p class="sub">Circles riding on circles can draw anything, even your doodle.</p>
+    </div>
+    <div class="toy-body">
+      <div class="stage">
+        <div class="predict">
+          <span class="tag">Predict</span>
+          <p class="q">How many circles does it take to draw a clear π?</p>
+          <div class="guesses" role="group" aria-label="Your guess">
+            <button class="chip" type="button" data-guess="3" aria-pressed="false">3</button>
+            <button class="chip" type="button" data-guess="20" aria-pressed="false">20</button>
+            <button class="chip" type="button" data-guess="100" aria-pressed="false">100</button>
+          </div>
+          <p class="reply" data-reply aria-live="polite"></p>
+        </div>
+        <div class="canvas-wrap">
+          <canvas role="img" aria-label="Spinning circles tracing the shape"></canvas>
+          <p class="hint" data-hint hidden></p>
+        </div>
+        <div class="controls">
+          <button class="btn main" type="button" data-play>Pause</button>
+          <label class="range"><span>Circles <b data-k-out>12</b> of 256</span><input type="range" min="1" max="256" value="12" data-k-input></label>
+          <div class="shapes" role="group" aria-label="Shape">
+            <button class="chip" type="button" data-shape="pi" aria-pressed="true">π</button>
+            <button class="chip" type="button" data-shape="star" aria-pressed="false">Star</button>
+            <button class="chip" type="button" data-shape="heart" aria-pressed="false">Heart</button>
+            <button class="btn" type="button" data-draw aria-pressed="false">Draw your own</button>
+          </div>
+          <button class="btn ghost" type="button" data-share>Copy link</button>
+        </div>
+      </div>
+
+      <div class="notes">
+        <div>
+          <h3>What's going on</h3>
+          <p>Every circle spins at a steady speed, and each one rides on the tip of the one before. Big, slow circles sketch the rough shape. Small, fast ones add the sharp corners.</p>
+          <p>With enough circles, the last tip can trace any closed drawing, including yours.</p>
+        </div>
+        <details class="deeper">
+          <summary>Go deeper</summary>
+          <p>Your drawing becomes 256 points, and each point is read as a complex number <i>x</i> + <i>iy</i>. The discrete Fourier transform (DFT) turns those points into 256 circles:</p>
+          <p class="eq">X<sub>k</sub> = (1/N) ∑ x<sub>n</sub> e<sup>−2πikn/N</sup></p>
+          <p>The length of X<sub>k</sub> is the circle's radius, its angle is where the circle starts, and k is how many turns it makes per loop. The circles are sorted biggest first, which is why a handful already looks close.</p>
+        </details>
+        <details class="cs" open>
+          <summary>CS under the hood</summary>
+          <div class="meter">
+            <div class="meter-row"><span>Frame time</span><b data-cs="frame">–</b></div>
+            <div class="bar"><i data-cs-bar></i></div>
+            <small>of a 16.7 ms budget (60 fps) · now <span data-cs="fps">–</span></small>
+          </div>
+          <dl>
+            <div><dt>Transform</dt><dd>DFT, N = 256: O(N²), 65,536 steps, run once in <span data-cs="dft">–</span></dd></div>
+            <div><dt>Each frame</dt><dd><span data-cs="k">12</span> circles: O(k)</dd></div>
+            <div><dt>Pixel ratio</dt><dd><span data-cs="dpr">–</span>, capped at 2</dd></div>
+            <div><dt>Numbers</dt><dd>64-bit floats</dd></div>
+            <div><dt>Off screen</dt><dd>paused (IntersectionObserver)</dd></div>
+          </dl>
+          <p class="aside">Why not the faster FFT? At 256 points the plain DFT runs once in under a millisecond.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <aside class="ad" aria-label="Advertisement">
+    <span class="ad-label">Advertisement</span>
+    <div class="ad-box"><span>Ad slot · <span class="ad-size"></span> · fixed size · off until launch</span></div>
+  </aside>
+
+  <section class="toy next" aria-label="Matrix grid transformations">
+    <div class="toy-head"><span class="fig">Fig. 2</span><h2>Matrix grid transformations</h2></div>
+    <div class="next-body">
+      <svg viewBox="0 0 220 160" aria-hidden="true">
+        <g stroke="currentColor" stroke-opacity=".25" fill="none">
+          <path d="M0 40H220M0 80H220M0 120H220M55 0V160M110 0V160M165 0V160"/>
+        </g>
+        <g style="stroke:var(--blue)" stroke-width="1.5" fill="none" transform="translate(110 80) matrix(1 .35 .5 1 0 0) translate(-110 -80)">
+          <path d="M-40 40H260M-40 80H260M-40 120H260M15 -20V180M55 -20V180M110 -20V180M165 -20V180M205 -20V180"/>
+        </g>
+        <path d="M110 80l50 17" style="stroke:var(--red)" stroke-width="3"/><path d="M110 80l25 50" style="stroke:var(--blue)" stroke-width="3"/>
+      </svg>
+      <div>
+        <p class="sub" style="margin:0 0 6px">Drag two arrows and watch the whole plane bend with them.</p>
+        <span class="soon">Arrives in the next milestone.</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot"><span>Built by Mohannad Salem</span><a href="#">Source on GitHub</a><a href="#">Privacy</a></footer>
+</div>
+</template>
+
+<script>window.FX_STYLE = { grid:null, ghostDash:[4,5], circleW:1, armW:1.4, traceW:2.4, tipR:3.5 };</script>
+<script>
+/* Shared Fourier engine (same in all three mockups). */
+(() => {
+const N = 256, PERIOD = 9;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const STYLE = window.FX_STYLE;
+const SHAPES = {
+  pi: () => [[-0.95,0.55],[-0.7,0.68],[-0.3,0.62],[0.3,0.62],[0.8,0.66],[0.98,0.78],[0.8,0.66],[0.42,0.62],[0.42,0.1],[0.46,-0.4],[0.58,-0.7],[0.75,-0.74],[0.85,-0.62],[0.75,-0.74],[0.58,-0.7],[0.46,-0.4],[0.42,0.1],[0.42,0.62],[-0.3,0.62],[-0.32,0.2],[-0.42,-0.3],[-0.6,-0.68],[-0.72,-0.74],[-0.6,-0.68],[-0.42,-0.3],[-0.32,0.2],[-0.3,0.62],[-0.7,0.68]],
+  star: () => { const a = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.42 : 1, t = Math.PI / 2 + i * Math.PI / 5; a.push([r * Math.cos(t), r * Math.sin(t)]); } return a; },
+  heart: () => { const a = []; for (let i = 0; i < 200; i++) { const t = i / 200 * 2 * Math.PI; a.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]); } return a; }
+};
+function normalise(pts) {
+  let cx = 0, cy = 0; pts.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
+  let m = 1e-9; pts.forEach(p => { m = Math.max(m, Math.abs(p[0] - cx), Math.abs(p[1] - cy)); });
+  return pts.map(p => [(p[0] - cx) / m, (p[1] - cy) / m]);
+}
+function resample(pts, n) {
+  const P = pts.concat([pts[0]]), seg = []; let total = 0;
+  for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i-1][0], P[i][1] - P[i-1][1]); seg.push(d); total += d; }
+  const out = []; let si = 0, acc = 0;
+  for (let j = 0; j < n; j++) {
+    const target = j * total / n;
+    while (si < seg.length - 1 && acc + seg[si] < target) { acc += seg[si]; si++; }
+    const f = seg[si] ? (target - acc) / seg[si] : 0, a = P[si], b = P[si + 1];
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  return out;
+}
+function dft(pts) {
+  const n = pts.length, out = [];
+  for (let k = 0; k < n; k++) {
+    let re = 0, im = 0;
+    for (let t = 0; t < n; t++) { const a = -2 * Math.PI * k * t / n, c = Math.cos(a), s = Math.sin(a); re += pts[t][0] * c - pts[t][1] * s; im += pts[t][0] * s + pts[t][1] * c; }
+    re /= n; im /= n;
+    out.push({ freq: k <= n / 2 ? k : k - n, amp: Math.hypot(re, im), phase: Math.atan2(im, re) });
+  }
+  return out.sort((a, b) => b.amp - a.amp);
+}
+let theme = {};
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  theme = { ghost: v('--fx-ghost'), circle: v('--fx-circle'), arm: v('--fx-arm'), trace: v('--fx-trace'), tip: v('--fx-tip'), grid: v('--fx-grid'), axis: v('--fx-axis'), glow: parseFloat(v('--fx-glow')) || 0 };
+}
+function drawGrid(ctx, w, h, kind) {
+  ctx.lineWidth = 1;
+  if (kind === 'scope') {
+    const d = Math.min(w, h) / 8; ctx.strokeStyle = theme.grid; ctx.beginPath();
+    for (let x = (w / 2) % d; x < w; x += d) { ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, h); }
+    for (let y = (h / 2) % d; y < h; y += d) { ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(w, Math.round(y) + .5); }
+    ctx.stroke();
+    ctx.strokeStyle = theme.axis; ctx.beginPath();
+    for (let x = (w / 2) % (d / 5); x < w; x += d / 5) { ctx.moveTo(Math.round(x) + .5, h / 2 - 3); ctx.lineTo(Math.round(x) + .5, h / 2 + 3); }
+    for (let y = (h / 2) % (d / 5); y < h; y += d / 5) { ctx.moveTo(w / 2 - 3, Math.round(y) + .5); ctx.lineTo(w / 2 + 3, Math.round(y) + .5); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = theme.axis; ctx.beginPath();
+  ctx.moveTo(0, Math.round(h / 2) + .5); ctx.lineTo(w, Math.round(h / 2) + .5);
+  ctx.moveTo(Math.round(w / 2) + .5, 0); ctx.lineTo(Math.round(w / 2) + .5, h); ctx.stroke();
+}
+function toggleTheme() {
+  const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; readTheme();
+  document.querySelectorAll('[data-theme-toggle]').forEach(b => b.textContent = d.dataset.theme === 'dark' ? 'Light' : 'Dark');
+}
+class Toy {
+  constructor(root) {
+    this.root = root; this.cv = root.querySelector('canvas'); this.ctx = this.cv.getContext('2d');
+    this.k = 12; this.time = 0; this.trail = []; this.visible = true; this.frameMs = 0; this.mode = null; this.pen = null;
+    this.setShape('pi');
+    new ResizeObserver(() => this.resize()).observe(this.cv.parentElement);
+    new IntersectionObserver(es => { this.visible = es[es.length - 1].isIntersecting; }).observe(this.cv);
+    this.bind(); this.setPlaying(!reduce);
+  }
+  q(s) { return this.root.querySelector(s); }
+  qa(s) { return this.root.querySelectorAll(s); }
+  setShape(name, raw) {
+    const t0 = performance.now();
+    this.pts = resample(normalise(raw || SHAPES[name]()), N);
+    this.coeffs = dft(this.pts);
+    this.dftMs = performance.now() - t0;
+    this.time = 0; this.trail = [];
+    this.qa('[data-shape]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.shape === name)));
+  }
+  resize() {
+    const r = this.cv.parentElement.getBoundingClientRect();
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2); this.w = r.width; this.h = r.height;
+    this.cv.width = Math.max(1, Math.round(r.width * this.dpr)); this.cv.height = Math.max(1, Math.round(r.height * this.dpr));
+  }
+  geo() { return { S: Math.min(this.w, this.h) * 0.36, cx: this.w / 2, cy: this.h / 2 }; }
+  point(t) { let x = 0, y = 0; for (let i = 0; i < this.k; i++) { const c = this.coeffs[i], a = 2 * Math.PI * c.freq * t + c.phase; x += c.amp * Math.cos(a); y += c.amp * Math.sin(a); } return [x, y]; }
+  setPlaying(p) {
+    this.playing = p; this.trail = [];
+    const b = this.q('[data-play]'); b.textContent = p ? 'Pause' : 'Play'; b.setAttribute('aria-label', p ? 'Pause the circles' : 'Play the circles');
+  }
+  frame(dt) {
+    if (!this.visible || !this.w) return;
+    const t0 = performance.now(), ctx = this.ctx, { S, cx, cy } = this.geo(), X = x => cx + x * S, Y = y => cy - y * S;
+    const line = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); };
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.clearRect(0, 0, this.w, this.h);
+    if (STYLE.grid) drawGrid(ctx, this.w, this.h, STYLE.grid);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (this.mode === 'draw') {
+      if (this.pen && this.pen.length > 1) { ctx.lineWidth = STYLE.traceW; ctx.strokeStyle = theme.trace; line(this.pen); ctx.stroke(); }
+      this.measure(t0); return;
+    }
+    if (this.playing) { this.time = (this.time + dt / PERIOD) % 1; this.trail.push(this.point(this.time)); if (this.trail.length > 1200) this.trail.shift(); }
+    else if (!this.trail.length) { for (let i = 0; i <= 400; i++) this.trail.push(this.point(i / 400)); }
+    ctx.lineWidth = 1.25; ctx.strokeStyle = theme.ghost; ctx.setLineDash(STYLE.ghostDash || []); line(this.pts); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    let x = 0, y = 0; const circ = new Path2D(), arms = new Path2D(); arms.moveTo(X(0), Y(0));
+    for (let i = 0; i < this.k; i++) {
+      const c = this.coeffs[i], a = 2 * Math.PI * c.freq * this.time + c.phase, r = c.amp * S;
+      if (r > 0.6) { circ.moveTo(X(x) + r, Y(y)); circ.arc(X(x), Y(y), r, 0, Math.PI * 2); }
+      x += c.amp * Math.cos(a); y += c.amp * Math.sin(a); arms.lineTo(X(x), Y(y));
+    }
+    ctx.lineWidth = STYLE.circleW; ctx.strokeStyle = theme.circle; ctx.stroke(circ);
+    ctx.lineWidth = STYLE.armW; ctx.strokeStyle = theme.arm; ctx.stroke(arms);
+    if (this.trail.length > 1) {
+      ctx.lineWidth = STYLE.traceW; ctx.strokeStyle = theme.trace;
+      if (theme.glow) { ctx.shadowBlur = theme.glow; ctx.shadowColor = theme.trace; }
+      line(this.trail); ctx.stroke(); ctx.shadowBlur = 0;
+    }
+    ctx.fillStyle = theme.tip; ctx.beginPath(); ctx.arc(X(x), Y(y), STYLE.tipR || 3.5, 0, Math.PI * 2); ctx.fill();
+    this.measure(t0);
+  }
+  measure(t0) { this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1; }
+  bind() {
+    const s = this.q('[data-k-input]'), out = this.q('[data-k-out]');
+    const setK = k => { this.k = k; s.value = k; out.textContent = k; this.trail = []; };
+    s.addEventListener('input', () => setK(+s.value));
+    this.q('[data-play]').addEventListener('click', () => this.setPlaying(!this.playing));
+    this.qa('[data-shape]').forEach(b => b.addEventListener('click', () => { this.endDraw(); this.setShape(b.dataset.shape); }));
+    this.q('[data-draw]').addEventListener('click', () => this.mode === 'draw' ? this.endDraw() : this.startDraw());
+    const toMath = e => { const r = this.cv.getBoundingClientRect(), { S, cx, cy } = this.geo(); return [(e.clientX - r.left - cx) / S, (cy - (e.clientY - r.top)) / S]; };
+    this.cv.addEventListener('pointerdown', e => { if (this.mode !== 'draw') return; e.preventDefault(); this.cv.setPointerCapture(e.pointerId); this.pen = [toMath(e)]; this.hint(''); });
+    this.cv.addEventListener('pointermove', e => { if (!this.pen) return; const p = toMath(e), l = this.pen[this.pen.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.01) this.pen.push(p); });
+    const finish = () => {
+      if (!this.pen) return; const pen = this.pen; this.pen = null;
+      if (pen.length < 20) { this.hint('Too short to trace. Draw a bigger loop.'); return; }
+      this.endDraw(); this.setShape('own', pen); this.setPlaying(true);
+    };
+    this.cv.addEventListener('pointerup', finish); this.cv.addEventListener('pointercancel', finish);
+    this.root.addEventListener('keydown', e => { if (e.key === 'Escape' && this.mode === 'draw') this.endDraw(); });
+    this.qa('[data-guess]').forEach(b => b.addEventListener('click', () => {
+      this.qa('[data-guess]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+      this.endDraw(); this.setShape('pi'); setK(1); this.setPlaying(true);
+      this.q('[data-reply]').textContent = `Your guess: ${b.dataset.guess}. The slider is back at 1 circle. Drag it up and watch for the moment the π appears.`;
+    }));
+    const share = this.q('[data-share]');
+    share.addEventListener('click', () => { share.textContent = 'Link copied'; setTimeout(() => { share.textContent = 'Copy link'; }, 1800); });
+    this.qa('[data-theme-toggle]').forEach(b => b.addEventListener('click', toggleTheme));
+  }
+  startDraw() {
+    this.mode = 'draw'; this.pen = null; this.cv.classList.add('drawing');
+    const d = this.q('[data-draw]'); d.textContent = 'Cancel drawing'; d.setAttribute('aria-pressed', 'true');
+    this.hint('Draw one loop with your finger or mouse. Lift to finish.');
+  }
+  endDraw() {
+    if (this.mode !== 'draw') return;
+    this.mode = null; this.pen = null; this.cv.classList.remove('drawing');
+    const d = this.q('[data-draw]'); d.textContent = 'Draw your own'; d.setAttribute('aria-pressed', 'false'); this.hint('');
+  }
+  hint(t) { const h = this.q('[data-hint]'); h.textContent = t; h.hidden = !t; }
+}
+document.querySelectorAll('[data-mount]').forEach(m => m.appendChild(document.getElementById('page').content.cloneNode(true)));
+readTheme();
+document.querySelectorAll('[data-theme-toggle]').forEach(b => b.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark');
+const toys = [...document.querySelectorAll('[data-toy="fourier"]')].map(r => new Toy(r));
+let last = performance.now(), fps = 60;
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (dt > 0) fps = fps * 0.95 + (1 / dt) * 0.05;
+  toys.forEach(t => t.frame(dt)); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+setInterval(() => toys.forEach(t => {
+  const set = (k, v) => t.qa(`[data-cs="${k}"]`).forEach(e => { e.textContent = v; });
+  set('frame', t.frameMs.toFixed(2) + ' ms'); set('fps', Math.round(fps) + ' fps'); set('dft', t.dftMs.toFixed(1) + ' ms'); set('k', t.k);
+  set('dpr', `${t.dpr} (screen ${+(window.devicePixelRatio || 1).toFixed(2)})`);
+  t.qa('[data-cs-bar]').forEach(b => { b.style.width = Math.min(100, t.frameMs / 16.7 * 100) + '%'; });
+}), 300);
+})();
+</script>
+</body>
+</html>

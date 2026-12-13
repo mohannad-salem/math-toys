@@ -1,110 +1,174 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TODO App 101</title>
+<title>Math Toys 101</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <!--
   The project's 101 guide: a one-page crash course, built like the Workflow Kit Field Guide.
-  The design partner fills every TODO in the project design session and updates the page at
-  every milestone close. Plain words, no jargon without a one-line explanation.
-  Use the app's own colours and fonts from docs/design.md in the :root tokens below (keep the
-  token names, and set both light and dark values). Publish it with /publish-guide.
+  The design partner updates the page at every milestone close. Plain words, no jargon without
+  a one-line explanation. Colours and fonts follow docs/design.md (museum exhibit, D-006).
+  Publish it with /publish-guide.
 -->
 <style>
-:root { --bg:#f3f5f7; --panel:#fff; --ink:#15212c; --muted:#5a6875; --line:#d9e0e6; --accent:#0d7a72; --soft:#e2f2ef; --warn:#b56a00; --warn-soft:#fbeed9;
-  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0f161d; --panel:#16202a; --ink:#e6edf3; --muted:#9aa8b5; --line:#2a3742; --accent:#4cc2b6; --soft:#12302d; --warn:#f0a63a; --warn-soft:#35270f; color-scheme:dark } }
-:root[data-theme="dark"] { --bg:#0f161d; --panel:#16202a; --ink:#e6edf3; --muted:#9aa8b5; --line:#2a3742; --accent:#4cc2b6; --soft:#12302d; --warn:#f0a63a; --warn-soft:#35270f; color-scheme:dark }
-body { background:var(--bg); color:var(--ink); font:16px/1.6 var(--body); }
+:root { --bg:#fafaf6; --panel:#efeee7; --ink:#111111; --muted:#55554f; --line:#d6d5cc; --accent:#b5301a; --soft:#f4e2dc; --warn:#8a5a00; --warn-soft:#f5ead2;
+  --display:"Archivo",system-ui,sans-serif; --body:"Public Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#111112; --panel:#1d1d1f; --ink:#f3f2ee; --muted:#acaba4; --line:#34342f; --accent:#ff8d75; --soft:#3a211b; --warn:#ffc533; --warn-soft:#33290f; color-scheme:dark } }
+:root[data-theme="dark"] { --bg:#111112; --panel:#1d1d1f; --ink:#f3f2ee; --muted:#acaba4; --line:#34342f; --accent:#ff8d75; --soft:#3a211b; --warn:#ffc533; --warn-soft:#33290f; color-scheme:dark }
+body { background:var(--bg); color:var(--ink); font:16px/1.6 var(--body); margin:0; }
 .wrap { max-width:980px; margin:0 auto; padding-block:2.5rem 4rem; padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); }
-h1,h2,h3 { font-family:var(--display); line-height:1.15; text-wrap:balance; margin:0; }
-h1 { font-size:clamp(2rem,5vw,3rem); } h2 { font-size:1.6rem; } h3 { font-size:1.1rem; }
+h1,h2,h3 { font-family:var(--display); line-height:1.1; text-wrap:balance; margin:0; letter-spacing:-.02em; }
+h1 { font-size:clamp(2.2rem,6vw,3.6rem); font-weight:850; font-stretch:112%; } h2 { font-size:1.7rem; font-weight:800; } h3 { font-size:1.1rem; font-weight:800; }
 p { margin:0; max-width:68ch; }
-code { font-family:var(--mono); font-size:.88em; background:var(--soft); padding:.1em .35em; border-radius:4px; }
-section { display:grid; gap:1rem; margin-top:3rem; }
-.eyebrow { font-family:var(--mono); font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+code { font-family:var(--mono); font-size:.88em; background:var(--soft); padding:.1em .35em; }
+section { display:grid; gap:1rem; margin-top:3rem; border-top:3px solid var(--ink); padding-top:1rem; }
+.eyebrow { font-family:var(--display); font-weight:700; font-size:.75rem; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
 .lede { font-size:1.15rem; color:var(--muted); }
 .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:.75rem; }
-.card { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:8px; padding:.9rem 1rem; display:grid; gap:.3rem; min-width:0; }
+.card { background:var(--panel); border-left:4px solid var(--accent); padding:.9rem 1rem; display:grid; gap:.3rem; min-width:0; }
 .card .where { font-family:var(--mono); font-size:.75rem; color:var(--muted); overflow-wrap:anywhere; }
-.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:1rem; overflow-x:auto; }
+.panel { background:var(--panel); padding:1rem; overflow-x:auto; }
 pre.diagram { margin:0 auto; max-width:620px; text-align:center; background:transparent;
   /* Diagrams use the system font, the same one Mermaid measures with, so labels never clip. */
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 pre.diagram svg { max-width:100%; height:auto; }
 ol.steps { margin:0; padding-left:1.3rem; display:grid; gap:.4rem; }
 table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:.5rem .6rem; border-bottom:1px solid var(--line); vertical-align:top; }
-th { font-family:var(--mono); font-size:.75rem; text-transform:uppercase; color:var(--muted); }
-.status { font-family:var(--mono); font-size:.8rem; padding:.1rem .5rem; border-radius:999px; background:var(--soft); color:var(--accent); white-space:nowrap; }
+th { font-family:var(--display); font-weight:700; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+.status { font-family:var(--mono); font-size:.8rem; padding:.1rem .5rem; background:var(--soft); color:var(--accent); white-space:nowrap; }
 .status.next { background:var(--warn-soft); color:var(--warn); }
-#faq-filter { font:inherit; padding:.55rem .75rem; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); width:100%; max-width:420px; }
-details { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:.2rem .9rem; }
+#faq-filter { font:inherit; padding:.55rem .75rem; border:2px solid var(--ink); background:var(--bg); color:var(--ink); width:100%; max-width:420px; box-sizing:border-box; }
+details { background:var(--panel); padding:.2rem .9rem; }
 summary { cursor:pointer; font-weight:600; padding:.6rem 0; }
 details > div { padding:0 0 .9rem; }
-footer { margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
-a { color:var(--accent); } :focus-visible { outline:2px solid var(--warn); outline-offset:2px; }
+footer { margin-top:3.5rem; padding-top:1.25rem; border-top:3px solid var(--ink); color:var(--muted); font-size:.85rem; }
+a { color:var(--accent); } :focus-visible { outline:3px solid #2b50d8; outline-offset:2px; }
+.swatches { display:flex; flex-wrap:wrap; gap:.4rem 1rem; font-size:.9rem; color:var(--muted); }
+.swatches span { display:flex; align-items:center; gap:.4rem; }
+.swatches i { width:12px; height:12px; display:inline-block; }
 </style>
 
 <div class="wrap">
   <header style="display:grid;gap:1rem">
-    <span class="eyebrow">TODO app name · 101 guide</span>
-    <h1>How TODO app name works</h1>
-    <p class="lede">TODO: two sentences. What the app does and who it's for.</p>
+    <span class="eyebrow">Math Toys · 101 guide</span>
+    <h1>How Math Toys works</h1>
+    <p class="lede">Math Toys is one web page of five interactive math "exhibits": you guess what will happen, then play and see why. It's Mohannad's portfolio piece for internships and new-grad jobs, built like a real web app: tested, accessible and fast.</p>
+    <div class="swatches" aria-label="The five toys and their colours">
+      <span><i style="background:#e4442a"></i>01 Fourier</span>
+      <span><i style="background:#2b50d8"></i>02 Matrix</span>
+      <span><i style="background:#e0a100"></i>03 Taylor</span>
+      <span><i style="background:#00897b"></i>04 Mandelbrot</span>
+      <span><i style="background:#e2557b"></i>05 Galton</span>
+    </div>
   </header>
 
   <section><span class="eyebrow">The pieces</span><h2>What it's made of</h2>
-    <!-- One card per main piece (the app screens, the backend, the database, outside services, background jobs). -->
     <div class="grid">
-      <div class="card"><h3>TODO piece</h3><span class="where">TODO folder or service</span><p>TODO: what it does, in one sentence.</p></div>
+      <div class="card"><h3>Page frame</h3><span class="where">src/page/</span><p>The header, toy list, intro, ad slot and footer, written in React.</p></div>
+      <div class="card"><h3>The toys</h3><span class="where">src/toys/&lt;toy&gt;/</span><p>One folder per toy. Each is loaded only when needed, so the first download stays under 150 KB.</p></div>
+      <div class="card"><h3>Math layer</h3><span class="where">src/toys/&lt;toy&gt;/math.ts</span><p>Pure functions: numbers in, numbers out, no screen. Every one has unit tests.</p></div>
+      <div class="card"><h3>Engine</h3><span class="where">src/toys/&lt;toy&gt;/engine.ts</span><p>A plain TypeScript class that owns the canvas and draws each frame. It never uses React.</p></div>
+      <div class="card"><h3>Toy controls</h3><span class="where">src/toys/&lt;toy&gt;/&lt;Toy&gt;.tsx</span><p>The React buttons and sliders. They tell the engine what changed, and never redraw per frame.</p></div>
+      <div class="card"><h3>Shared code</h3><span class="where">src/shared/</span><p>The engine lifecycle every toy uses, shared buttons and drawers, and the design colours.</p></div>
+      <div class="card"><h3>Share links</h3><span class="where">reader and writer in math.ts</span><p>Fourier drawings and Mandelbrot zooms fit into the page address after the <code>#</code>. No server needed.</p></div>
+      <div class="card"><h3>Hosting</h3><span class="where">Cloudflare Workers, static assets</span><p>Serves the built files worldwide for free. Deployed from our own CI with a token limited to this site.</p></div>
+      <div class="card"><h3>Checks</h3><span class="where">GitHub Actions: CI</span><p>Unit tests, type check, lint, and browser tests with axe accessibility checks on every pull request.</p></div>
     </div>
   </section>
 
   <section><span class="eyebrow">Using it</span><h2>How to use it</h2>
-    <!-- The 3 to 6 main things a user does, in the user's words. -->
-    <ol class="steps"><li>TODO</li></ol>
+    <ol class="steps">
+      <li>Open the page and pick a toy from the list, or just scroll.</li>
+      <li>Answer the "Predict" question first: make a guess.</li>
+      <li>Play: drag, draw, zoom or press Play, and see if you were right.</li>
+      <li>Read the short explanation under the toy. Open "Go deeper" for more math.</li>
+      <li>Open "CS under the hood" to see how it's built and how fast it runs, live.</li>
+      <li>On Fourier or Mandelbrot, press "Copy link" to share exactly what you made.</li>
+    </ol>
   </section>
 
   <section><span class="eyebrow">Under the hood</span><h2>How it works</h2>
-    <p>TODO: 3 to 5 sentences walking through the diagram.</p>
-    <!-- Top-down Mermaid flowchart of the main pieces and how they talk. Keep labels short; no "<" or HTML tags inside it. Keep class="diagram": the page draws it itself (class "mermaid" would be drawn by the viewer before the fonts load, and its labels clip). -->
+    <p>Cloudflare serves the built files, with no server code. The browser loads the page frame first, then each toy's code only when you reach it. Inside a toy, the React controls tell the engine what changed. The engine asks the math layer for numbers and draws them on the canvas, up to 60 times a second. A few times a second, the engine sends its stats (frame time, frame rate) back to the "CS under the hood" drawer. A share link is read by the toy's own math functions, and a broken link simply opens the default view.</p>
+    <!-- Top-down Mermaid flowchart of the main pieces and how they talk. Keep labels short; no "<" or HTML tags inside it. Keep class="diagram": the page draws it itself. -->
     <div class="panel"><pre class="diagram">
 flowchart TD
-  U["TODO user"] --> A["TODO app"]
-  A --> B["TODO backend or database"]
+  V["Visitor's browser"] --> CF["Cloudflare Workers: static files"]
+  CF --> P["Page frame, React"]
+  P --> T["Toy code, loaded when needed"]
+  T --> UI["Toy controls, React"]
+  UI -->|"settings"| E["Engine: canvas and loop"]
+  E --> M["Math: pure functions"]
+  E -->|"stats, 4 times a second"| CS["CS under the hood drawer"]
+  L["Share link after the #"] --> M
 </pre></div>
   </section>
 
   <section><span class="eyebrow">Try it</span><h2>Run it yourself</h2>
-    <!-- Commands from CLAUDE.md, each with what it does and what you should see. -->
     <div class="panel"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead>
-      <tbody><tr><td><code>TODO</code></td><td>TODO</td></tr></tbody></table></div>
+      <tbody>
+        <tr><td><code>npm ci</code></td><td>Installs the exact library versions in <code>package-lock.json</code>. Needs Node 26 (see <code>.nvmrc</code>).</td></tr>
+        <tr><td><code>npm run dev</code></td><td>Starts the local site. Open the address it prints; changes show up as you save.</td></tr>
+        <tr><td><code>npm test</code></td><td>Runs the math unit tests once. You should see every test pass.</td></tr>
+        <tr><td><code>npm run test:e2e</code></td><td>Opens the page in a real browser and runs the axe accessibility checks. Run <code>npx playwright install --with-deps chromium</code> once first.</td></tr>
+        <tr><td><code>npm run typecheck</code></td><td>Checks the TypeScript types without building. No output means no problems.</td></tr>
+        <tr><td><code>npm run lint</code></td><td>Flags risky or messy code with ESLint.</td></tr>
+        <tr><td><code>npm run build</code></td><td>Builds the production files into <code>dist/</code>, ready to deploy.</td></tr>
+      </tbody></table></div>
   </section>
 
   <section><span class="eyebrow">Find your way</span><h2>Where things live</h2>
     <div class="panel"><table><thead><tr><th>Folder</th><th>What's in it</th></tr></thead>
-      <tbody><tr><td><code>TODO/</code></td><td>TODO</td></tr></tbody></table></div>
+      <tbody>
+        <tr><td><code>src/page/</code></td><td>The page frame: header, toy list, intro, ad slot, footer.</td></tr>
+        <tr><td><code>src/toys/</code></td><td>One folder per toy, each with <code>math.ts</code>, <code>engine.ts</code> and the React component.</td></tr>
+        <tr><td><code>src/shared/</code></td><td>The shared engine lifecycle, shared React pieces, and the design colours.</td></tr>
+        <tr><td><code>docs/</code></td><td>The brief, architecture, data model, design, feature docs and decisions log.</td></tr>
+        <tr><td><code>docs/mockups/</code></td><td>The chosen look (<code>direction-3-museum-exhibit.html</code>) and the rejected ideas.</td></tr>
+      </tbody></table></div>
   </section>
 
   <section><span class="eyebrow">Jargon</span><h2>Words to know</h2>
-    <!-- 5 to 15 terms this project uses, one line each. -->
-    <div class="panel"><table><tbody><tr><td><strong>TODO term</strong></td><td>TODO meaning, in plain words.</td></tr></tbody></table></div>
+    <div class="panel"><table><tbody>
+      <tr><td><strong>Canvas</strong></td><td>A rectangle on the page that code draws pixels on, like a whiteboard.</td></tr>
+      <tr><td><strong>Engine</strong></td><td>In this project: the class that owns one toy's canvas and draws each frame.</td></tr>
+      <tr><td><strong>Pure function</strong></td><td>A function that only turns inputs into outputs, with no side effects, so it's easy to test.</td></tr>
+      <tr><td><strong>Frame budget</strong></td><td>At 60 frames a second, each frame must be drawn in under 16.7 milliseconds.</td></tr>
+      <tr><td><strong>DFT</strong></td><td>Discrete Fourier transform: turns a list of points into a set of spinning circles.</td></tr>
+      <tr><td><strong>Epicycle</strong></td><td>A circle whose centre rides on another circle.</td></tr>
+      <tr><td><strong>WebGL shader</strong></td><td>A small program that runs on the graphics card and colours every pixel at once. Used for the Mandelbrot.</td></tr>
+      <tr><td><strong>float32 / float64</strong></td><td>Numbers with about 7 or about 16 digits of precision. Deep zooms need more digits, or the picture turns blocky.</td></tr>
+      <tr><td><strong>Loaded when needed</strong></td><td>Each toy's code downloads only when you reach it ("lazy loading"), keeping the first load small.</td></tr>
+      <tr><td><strong>Reduced motion</strong></td><td>A device setting for people who get dizzy from animation. Toys then start paused.</td></tr>
+      <tr><td><strong>MathML</strong></td><td>A way to write equations in a page so screen readers can read them aloud.</td></tr>
+      <tr><td><strong>axe</strong></td><td>A tool that scans a page for accessibility errors.</td></tr>
+      <tr><td><strong>Lighthouse</strong></td><td>Google's page checker: scores performance, accessibility, best practices and SEO out of 100.</td></tr>
+      <tr><td><strong>LTS</strong></td><td>Long-term support: the Node version that gets fixes for years. This project uses Node 26.</td></tr>
+    </tbody></table></div>
   </section>
 
   <section><span class="eyebrow">Progress</span><h2>What's done and what's next</h2>
-    <!-- One row per milestone: status "done", "now" or "next". -->
-    <div class="panel"><table><thead><tr><th>Milestone</th><th>What it added</th><th>Status</th></tr></thead>
-      <tbody><tr><td>TODO</td><td>TODO</td><td><span class="status next">next</span></td></tr></tbody></table></div>
+    <div class="panel"><table><thead><tr><th>Milestone</th><th>What it adds</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>1. Page frame + Fourier</td><td>The page itself, and the first toy: spinning circles that draw any shape, including yours.</td><td><span class="status next">next</span></td></tr>
+        <tr><td>2. Matrix + Taylor</td><td>A grid that bends with a matrix, and polynomials that hug a curve.</td><td><span class="status next">later</span></td></tr>
+        <tr><td>3. Mandelbrot + Julia</td><td>A deep-zoom fractal on the graphics card, with the float32 / float64 switch.</td><td><span class="status next">later</span></td></tr>
+        <tr><td>4. Galton board</td><td>Balls bouncing through pins into a bell curve.</td><td><span class="status next">later</span></td></tr>
+      </tbody></table></div>
   </section>
 
   <section><span class="eyebrow">Troubleshooting</span><h2>When something breaks</h2>
-    <input id="faq-filter" type="search" placeholder="Filter, e.g. login, build" autocomplete="off" aria-label="Filter troubleshooting">
+    <input id="faq-filter" type="search" placeholder="Filter, e.g. install, link" autocomplete="off" aria-label="Filter troubleshooting">
     <div id="faq" style="display:grid;gap:.5rem">
-      <details><summary>TODO problem</summary><div><p>TODO fix.</p></div></details>
+      <details><summary><code>npm ci</code> says the lock file is out of sync</summary><div><p>Someone changed <code>package.json</code> without updating <code>package-lock.json</code>. Run <code>npm install</code> locally, then commit both files together.</p></div></details>
+      <details><summary>Install or build fails with a Node version error</summary><div><p>The project needs Node 26. If you use nvm, run <code>nvm use</code> in the project folder; it reads <code>.nvmrc</code>.</p></div></details>
+      <details><summary>Browser tests fail with "browser not found"</summary><div><p>Playwright's browser isn't installed yet. Run <code>npx playwright install --with-deps chromium</code> once.</p></div></details>
+      <details><summary>A share link opens the default view instead of the drawing</summary><div><p>That's on purpose: the link was cut off, edited, too big, or from an unknown version. The toy refuses it safely instead of crashing. Copy the link again from the toy.</p></div></details>
+      <details><summary>A toy stops moving when I scroll away</summary><div><p>On purpose too: engines pause when their canvas is off screen or the tab is hidden, to save battery. They resume when you come back.</p></div></details>
+      <details><summary>Toys start paused on my device</summary><div><p>Your device asks for reduced motion, so toys start paused and show the finished result. Press Play to start them.</p></div></details>
     </div>
   </section>
 
-  <footer>TODO app name · updated TODO date, after milestone TODO · source: <code>docs/guide.html</code></footer>
+  <footer>Math Toys · updated 2026-12-12, after the project design session · source: <code>docs/guide.html</code></footer>
 </div>
 
 <script>
@@ -126,7 +190,7 @@ document.getElementById('faq-filter').addEventListener('input', function (e) {
   const dark = () => { const t = document.documentElement.getAttribute('data-theme');
     return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
   const draw = async () => {
-    try { await Promise.all(['400 16px Inter', '500 16px Inter', '600 16px Inter'].map(f => document.fonts.load(f))); await document.fonts.ready; } catch (e) {}
+    try { await Promise.all(['400 16px "Public Sans"', '500 16px "Public Sans"', '600 16px "Public Sans"'].map(f => document.fonts.load(f))); await document.fonts.ready; } catch (e) {}
     pres.forEach((p, i) => { p.removeAttribute('data-processed'); p.textContent = sources[i]; });
     mermaid.initialize({ startOnLoad: false, htmlLabels: false, flowchart: { wrappingWidth: 320 }, theme: dark() ? 'dark' : 'default', fontFamily: font, themeVariables: { fontFamily: font } });
     await mermaid.run({ nodes: pres });

@@ -14,21 +14,27 @@ Read this first in every session.
 
 ## Stack
 
-TODO: fill in during the first design session.
+Vite, React and TypeScript in strict mode, on Node 26 (LTS) with npm. Canvas 2D, plus one WebGL 2 shader for the Mandelbrot. KaTeX for equations. Vitest, Playwright and axe for tests. Hosted on Cloudflare Workers with static assets. Details and reasons: docs/architecture.md.
 
 ## Commands
 
-TODO: fill in once the stack is chosen.
-
-- Install: `TODO`
-- Run locally: `TODO`
-- Test: `TODO`
-- Type check (if the language has one): `TODO`
-- Lint: `TODO`
+- Install: `npm ci`
+- Run locally: `npm run dev`
+- Build: `npm run build`
+- Test: `npm test` (Vitest, runs once)
+- Browser and accessibility tests: `npm run test:e2e` (Playwright and axe; run `npx playwright install --with-deps chromium` first)
+- Type check: `npm run typecheck`
+- Lint: `npm run lint` (ESLint with typescript-eslint)
 
 ## Conventions
 
-TODO: folder structure, naming, libraries to use or avoid.
+- Folders: follow docs/architecture.md. Each toy lives in `src/toys/<toy>/` with `math.ts`, `engine.ts` and `<Toy>.tsx`.
+- Put tests next to the file they test, named `<file>.test.ts`.
+- Keep the three layers of a toy apart (docs/architecture.md, "Rules every feature must follow").
+- Never add drawing or plot libraries (p5.js, Three.js, Mafs, Motion Canvas). Engines draw with Canvas 2D or WebGL 2 directly.
+- Commit `package-lock.json`. Use `npm ci` in CI, never `npm install`.
+- Keep the Node version pinned in `.nvmrc` and in the `engines` field of `package.json`.
+- Spell it "math", never "maths", in all text.
 
 - Never put secrets (keys, tokens, passwords) in the repo, a pull request or a chat. Keep them in environment variables or a git-ignored file. Never ask Mohannad to print one where Claude can read it.
 - Every change ships with tests for its acceptance criteria.
