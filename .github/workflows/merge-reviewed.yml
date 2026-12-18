@@ -86,7 +86,7 @@ jobs:
               (gsub("\r"; "") | split("\n")) as $old
               | ($old | map(select(test("^\\s*_?generated (by|with) \\[?claude|^\\s*_?requested by .*claude\\.ai/"; "i") | not))) as $new
               | select(($new | length) < ($old | length))
-              | {body: ($new | join("\n") | sub("(\\s|-{3,})*$"; ""))}' > body.json
+              | {body: ($new | until(length == 0 or (.[-1] | test("^\\s*(-{3,})?\\s*$") | not); .[:-1]) | join("\n"))}' > body.json
           if [ -s body.json ]; then
             gh api -X PATCH "repos/$REPO/pulls/$PR" --input body.json > /dev/null
             echo "Removed attribution lines from the description of #$PR."
@@ -150,7 +150,7 @@ jobs:
                 (.body | gsub("\r"; "") | split("\n")) as $old
                 | ($old | map(select(test("^\\s*_?generated (by|with) \\[?claude|^\\s*_?requested by .*claude\\.ai/"; "i") | not))) as $new
                 | select(($new | length) < ($old | length))
-                | {url, body: ($new | join("\n") | sub("(\\s|-{3,})*$"; ""))}' > "$tmp/list" || return 1
+                | {url, body: ($new | until(length == 0 or (.[-1] | test("^\\s*(-{3,})?\\s*$") | not); .[:-1]) | join("\n"))}' > "$tmp/list" || return 1
             while IFS= read -r item; do
               jq '{body}' <<<"$item" > "$tmp/body.json"
               gh api -X PATCH "$(jq -r .url <<<"$item")" --input "$tmp/body.json" > /dev/null || return 1
