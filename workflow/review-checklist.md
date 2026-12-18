@@ -1,6 +1,6 @@
 # Review checklist
 
-The reviewer checks every pull request against this list. Gate 2 and gate 3 are in workflow/README.md (steps 9 and 10) and `/finish-milestone`.
+The reviewer checks every pull request against this list.
 
 ## Every pull request
 

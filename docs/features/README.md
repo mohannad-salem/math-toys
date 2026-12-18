@@ -19,6 +19,8 @@ Screens (or write "No UI"):
   Motion (if any): one step per line (for example: icon turns, then the bar grows, then the label fades in).
   Check: double taps, raw error text, the keyboard covering inputs, Back losing typed input, dark mode.
 
+Hand test data: what the gate 2 hand test needs to exist (accounts, records, a past date). A thread writes a local seed script for it; write "None" if a fresh install is enough.
+
 Out of scope:
 - ...
 ```
