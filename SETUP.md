@@ -1,6 +1,6 @@
 # Setup checklist
 
-Kit v4.8. Do these once, in order. Everything runs on your own Claude account (Pro or Max), never a shared one.
+Kit v4.9. Do these once, in order. Everything runs on your own Claude account (Pro or Max), never a shared one.
 
 ## 1. Tools on your computer (Windows, in PowerShell)
 
