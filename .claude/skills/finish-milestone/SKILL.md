@@ -5,7 +5,7 @@ argument-hint: <slug> [codex|small]
 disable-model-invocation: true
 ---
 
-You are helping Mohannad with gate 2: merging a finished milestone into main. The arguments are: $ARGUMENTS. The first is the slug (if empty, use the current branch when it is `milestone/<something>`, otherwise ask). If the second is `codex`, run only section 0 and stop. If it is `small` (a `milestone/small-<slug>` branch), run checks 1 to 9 and 12, mark 10 and 11 "not needed for a small fix", and also check the whole milestone stays within the small-fix limits (workflow/README.md, "Small fixes"; `git diff --stat origin/main...$M`). If it doesn't, stop: it needs the normal gate 2. The hand test is the ticket's proving command plus one look at the changed screen, if any.
+You are helping Mohannad with gate 2: merging a finished milestone into main. The arguments are: $ARGUMENTS. The first is the slug (if empty, use the current branch when it is `milestone/<something>`, otherwise ask). If the second is `codex`, run only section 0 and stop. If it is `small` (a `milestone/small-<slug>` branch), run checks 1 to 9, 12 and 13, mark 10 and 11 "not needed for a small fix", and also check the whole milestone stays within the small-fix limits (workflow/README.md, "Small fixes"; `git diff --stat origin/main...$M`). If it doesn't, stop: it needs the normal gate 2. The hand test is the ticket's proving command plus one look at the changed screen, if any.
 
 **The Codex review is required.** It runs on the finished code before the milestone close (section 0), and check 12 confirms it ran. Only Mohannad can skip it, in his own words ("skip Codex for this milestone"), and the pull request body then says so and why.
 
@@ -17,7 +17,7 @@ Run commands in Bash (Git Bash), from the repo root. If `gh auth status` fails, 
 
 Run it after the last thread has merged and CI is green on the milestone branch, before the milestone close. If `codex login status` fails, stop: Codex must be installed and signed in with his ChatGPT account (SETUP.md, section 1).
 
-1. **Cold:** Codex sees only the code. Make a temporary worktree of the milestone head outside the repo (`git fetch origin`, `git worktree add --detach <system temp>/codex-<slug> origin/milestone/<slug>`) and run `codex review -c 'sandbox_mode="read-only"' --base origin/main` inside it. Never give it a pull request summary, a chat or your own opinion. If `git diff --shortstat origin/main...origin/milestone/<slug>` shows more than about 1,000 changed lines, review each thread's commit instead: `codex review -c 'sandbox_mode="read-only"' --commit <sha>` for each commit in `git log --format=%h origin/main..origin/milestone/<slug>` that changes more than `docs/`. Remove the worktree afterwards.
+1. **Cold:** Codex sees only the code. Make a temporary worktree of the milestone head outside the repo (`git fetch origin`, `git worktree add --detach <system temp>/codex-<slug> origin/milestone/<slug>`) and run `codex review -c 'sandbox_mode="read-only"' -c 'model_reasoning_effort="medium"' --base origin/main` inside it. Never give it a pull request summary, a chat or your own opinion. If `git diff --shortstat origin/main...origin/milestone/<slug>` shows more than about 1,000 changed lines, review each thread's commit instead: `codex review -c 'sandbox_mode="read-only"' -c 'model_reasoning_effort="medium"' --commit <sha>` for each commit in `git log --format=%h origin/main..origin/milestone/<slug>` that changes more than `docs/`. If Codex stops at its usage limit, review the remaining commits after the limit resets. Remove the worktree afterwards.
 2. **Sort:** take the review at the end of its output (after the last line that says `codex`). Findings marked P0 or P1 need action. P2 and P3 are notes: list them, nothing more.
 3. **Verify each P0/P1 before anything is edited:** read the code and confirm it (name the input or step that fails) or rebut it (say why it isn't a real problem). Codex never edits and never decides. Bring every rebuttal, and anything you aren't sure about, to Mohannad; his answer stands.
 4. **Fixes:** give him the confirmed findings as one message to paste into the project, so the coordinator opens fix tickets. After they merge, run this section again on the new head. Repeat until no confirmed P0/P1 is left.
@@ -58,6 +58,14 @@ Run every check, even after a failure, then report them all together as a list m
 
 11. **The 101 guide:** `docs/guide.html` exists on `$M` without `TODO` (FAIL otherwise) and changed in this milestone (`git diff --name-only origin/main...$M -- docs/guide.html`). If it didn't change, mark CHECK and suggest the design partner's milestone close, which updates it. Remind him to run `/publish-guide` after merging, so the page matches.
 12. **Codex review (required):** PASS if a report from section 0 exists for the head commit, or for a commit after which only `docs/` changed (`git diff --name-only <sha> $M -- . ':!docs'` prints nothing), and every P0/P1 in it is fixed, rebutted with his agreement, or decided by him. Otherwise run section 0 now. FAIL while a confirmed P0/P1 is unfixed. Only his own "skip Codex for this milestone" turns a FAIL into an accepted one. Don't suggest Codex's GitHub app while it needs write access to code, Actions or workflows.
+13. **Security pass:** only if the milestone changes sign-in, stored user data or payments (decide from the feature doc and `git diff --stat origin/main...$M`). If it doesn't, mark it "not needed" and say why. Otherwise read the diff and answer each question with PASS, or with CHECK and the file and line:
+    - Can a signed-in user read or change another user's data? Every new query, endpoint and access rule must check the owner.
+    - Does every new endpoint that signs in, sends or pays have a rate limit?
+    - Is a secret or private key in code that ships to the user's device or browser?
+    - Are payment amounts and results checked on the server, never taken from the client?
+    - Does an error message show internals (a stack trace, SQL, a key)?
+
+    Verify each CHECK as in section 0, step 3. Confirmed ones go to him as one message for fix tickets, like section 0, step 4.
 
 ## 2. Hand-test
 

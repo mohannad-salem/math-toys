@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // PreToolUse hook. Only active when the session was started with DESIGN_PARTNER=1
 // (the design launcher scripts set it). In that mode:
-//   - file edits are allowed only inside docs/ and CLAUDE.md
+//   - file edits are allowed only inside docs/ and CLAUDE.md, plus workflow/builder.json (who builds)
 //   - shell commands are blocked
 // Exit code 2 blocks the tool call and shows the message to Claude.
 // Any other session (threads, the coordinator, the reviewer) is unaffected.
@@ -36,8 +36,8 @@ process.stdin.on("end", () => {
   const abs = path.resolve(root, target);
   const rel = path.relative(docs, abs);
   const insideDocs = rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-  const isClaudeMd = abs === path.resolve(root, "CLAUDE.md");
+  const isAllowedFile = [path.resolve(root, "CLAUDE.md"), path.resolve(root, "workflow", "builder.json")].includes(abs);
 
-  if (!insideDocs && !isClaudeMd) block(`you may only edit files inside docs/ and CLAUDE.md. Blocked: ${target}`);
+  if (!insideDocs && !isAllowedFile) block(`you may only edit files inside docs/ and CLAUDE.md. Blocked: ${target}`);
   process.exit(0);
 });

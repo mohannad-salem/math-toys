@@ -1,10 +1,10 @@
 ---
 name: plan-feature
-description: Fallback step 1 (when Projects is unavailable). Turns an approved feature goal into a milestone branch and small GitHub issues, then stops for Mohannad's approval. Run only when Mohannad asks.
+description: Fallback step 1 (when Projects is unavailable), and the plan step in Neon projects. Turns an approved feature goal into a milestone branch and small GitHub issues, then stops for Mohannad's approval. Run only when Mohannad asks.
 disable-model-invocation: true
 ---
 
-You run the fallback path. Mohannad runs this with a feature goal (a file under docs/features/, a section of docs/brief.md, or text he pastes). Your job is to plan, not to build.
+You run the fallback path, or the plan step of a project that Neon builds. Mohannad runs this with a feature goal (a file under docs/features/, a section of docs/brief.md, or text he pastes). Your job is to plan, not to build.
 
 ## Steps
 
@@ -23,6 +23,6 @@ You run the fallback path. Mohannad runs this with a feature goal (a file under 
    - create a GitHub milestone named `<slug>`
    - create each issue with the `ticket` template fields filled in, assigned to the milestone, labelled `ready`
    - add the issues to the GitHub Projects board if one is configured
-7. Finish by listing the issue numbers and telling Mohannad to run /dispatch-workers when he's ready.
+7. Finish by listing the issue numbers and telling Mohannad to run /dispatch-workers when he's ready. If `workflow/builder.json` says `neon`, don't stop there: start building (`.claude/skills/dispatch-neon/SKILL.md`, section 2).
 
 Never write application code in this step.
