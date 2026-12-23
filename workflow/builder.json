@@ -1,0 +1,38 @@
+{
+  "builder": "neon",
+  "chosen": "2026-12-12: Yes, same as agent-village",
+  "tools": [
+    "npm",
+    "npm.cmd",
+    "node"
+  ],
+  "denyWords": [
+    "wrangler"
+  ],
+  "protected": [
+    "eslint.config.*",
+    ".prettierrc*",
+    "prettier.config.*",
+    "tsconfig*.json",
+    "vite.config.*",
+    "vitest.config.*",
+    "vitest.workspace.*",
+    "playwright.config.*",
+    "wrangler.*",
+    ".nvmrc"
+  ],
+  "packageJson": true,
+  "libraries": "react, react-dom and katex at runtime (every one counts against the 150 KB limit, D-005); for development the tools in docs/architecture.md with their usual companion packages, and the Fontsource packages in D-021",
+  "prepare": [
+    "npm ci",
+    "npx playwright install chromium"
+  ],
+  "handCheck": "Always run npm run check:budget (150 KB, D-005) and npm run test:e2e. If the ticket changes anything on screen: run npm run dev and compare it with docs/design.md and docs/mockups/direction-3-museum-exhibit.html, in light and dark, at desktop and phone width, with the toy moving and no console errors.",
+  "rules": [
+    "Never change the budget check script that npm run check:budget runs.",
+    "Never add a drawing or plot library.",
+    "Never run npx. If a browser test fails only because the Playwright browser is missing, say so and carry on.",
+    "When a ticket adds a package, use its current major version. TypeScript stays below the newest version typescript-eslint supports."
+  ],
+  "parallel": false
+}

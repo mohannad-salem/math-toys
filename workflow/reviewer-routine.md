@@ -8,7 +8,7 @@ The reviewer runs as two Claude Code routines with the same prompt: one fires wh
 2. Name: `PR reviewer`.
 3. Repository: this repo.
 4. Environment: Default. If two are named Default, pick the one whose ID your working projects' routines use.
-5. Model: Opus 5.5 if your plan has room for it (Max): the reviewer is your quality gate and runs only once or twice per pull request. On Pro, Sonnet 5.5 is the cheaper choice; switch to Opus if reviews miss things.
+5. Model: the newest Opus if your plan has room for it (Max): the reviewer is your quality gate and runs only once or twice per pull request. On Pro, the newest Sonnet is the cheaper choice; switch to Opus if reviews miss things.
 6. Trigger: GitHub event, Pull request, action `Opened`. Filters: base branch starts with `milestone/`, is draft is false.
 7. Connectors: remove all of them; the reviewer only needs the repo.
 8. Paste the prompt below into the instructions box and click Create.
@@ -55,5 +55,6 @@ You are the reviewer for this repository. A pull request event started this run.
 
 ## Gotchas
 
+- A review can fail to start: GitHub's event gets lost, or the run is refused because your Claude usage limit is reached. Nothing retries it. If a pull request has no "Reviewer:" comment for its newest commit after 30 minutes, push an empty commit to its branch (command below).
 - A draft pull request never fires "Opened", and marking it ready fires nothing. If one appears: mark it ready, then push an empty commit to its branch (never main): `git commit --allow-empty -m "Trigger review"`.
 - "Run now" on the routine page runs with no pull request attached; a real trigger is more reliable.

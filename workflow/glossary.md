@@ -10,6 +10,7 @@ One word per idea. Use the word in the first column; never the words in "Do not 
 | coordinator | the Claude Code Project's main conversation: plans threads and starts them | manager, project conversation, lead |
 | thread | a Claude Code Project worker that builds one ticket in the cloud and opens one pull request | cloud session, subagent, implementer |
 | fallback worker | a worker started by `/dispatch-workers` when Projects is unavailable (`workflow/worker.md`) | (use only for that fallback) |
+| Neon | Gemini 4 Neon, the other builder, when Mohannad chose it for a project (`workflow/neon.md`) | Gemini, Antigravity (those are the maker's names for the tool) |
 | reviewer | the two reviewer routines (`workflow/reviewer-routine.md`) | review bot, review agent |
 | consultant | Mohannad's local Claude session for one project | helper, assistant |
 | session | only with a word in front: design session, consultant session, an ordinary `claude` session | session (alone) |

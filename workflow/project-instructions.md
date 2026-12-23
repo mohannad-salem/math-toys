@@ -29,6 +29,6 @@ Never
 
 ## Project settings to change after creating the project
 
-- General > Thread model: Sonnet 5.5, Thread effort: Medium. (The default is Opus at high effort, which uses your plan's limits fastest, even on Max. Ask for Opus in a single task when it really needs it.)
-- General > Coordinator model: keep the default, or Sonnet 5.5 to save more.
+- General > Thread model: the newest Sonnet, Thread effort: Medium. (The default is Opus at high effort, which uses your plan's limits fastest, even on Max. Ask for Opus in a single task when it really needs it.)
+- General > Coordinator model: keep the default, or the newest Sonnet to save more.
 - Environment > Project repositories: only this app's repository.

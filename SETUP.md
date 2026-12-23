@@ -1,6 +1,6 @@
 # Setup checklist
 
-Kit v4.9. Do these once, in order. Everything runs on your own Claude account (Pro or Max), never a shared one.
+Kit v4.12. Do these once, in order. Everything runs on your own Claude account (Pro or Max), never a shared one.
 
 ## 1. Tools on your computer (Windows, in PowerShell)
 
@@ -9,7 +9,7 @@ Kit v4.9. Do these once, in order. Everything runs on your own Claude account (P
 - [ ] GitHub CLI: `winget install GitHub.cli`, then close and reopen PowerShell and run `gh auth login` with your personal GitHub account
 - [ ] Only if the app will run in containers: Docker Desktop. Use the "All users" installer (it needs admin to enable Virtual Machine Platform), run `wsl --update`, and make sure virtualization is on in the BIOS (AMD: SVM Mode, Intel: VT-x). Check with `(Get-CimInstance Win32_Processor).VirtualizationFirmwareEnabled` (it must say True), then `docker run --rm hello-world`. Docker Desktop does not start itself after a restart; open it before using `docker` commands.
 - [ ] Claude Code: `irm https://claude.ai/install.ps1 | iex`, reopen PowerShell, run `claude --version` to check, then `claude` and log in with your own Claude account. Run `/status` and check it shows your subscription (Pro or Max), not an API key. If it still shows an old plan after you upgrade, run `/logout` and `/login`.
-- [ ] Codex CLI, required at gate 2 for the second-model review (needs a paid ChatGPT plan): `npm.cmd install -g @openai/codex`, then `codex.cmd login` and sign in with your ChatGPT account. In PowerShell type `codex.cmd`, not `codex`.
+- [ ] Codex CLI, required at gate 2 for the second-model review (needs a paid ChatGPT plan): `npm.cmd install -g @openai/codex@latest` (run it again now and then to update), then `codex.cmd login` and sign in with your ChatGPT account. In PowerShell type `codex.cmd`, not `codex`. Before the first review, turn off "Improve the model for everyone" in ChatGPT (Settings > Data controls): on a personal plan, the code Codex reads can be used for training while it's on. Never rate a Codex reply about private code.
 
 If PowerShell refuses to run design.ps1 ("running scripts is disabled"), start it with `powershell -ExecutionPolicy Bypass -File .\design.ps1` instead.
 
@@ -21,7 +21,7 @@ If PowerShell refuses to run design.ps1 ("running scripts is disabled"), start i
 - [ ] Create the GitHub repo for the app (optional: try the workflow on a throwaway sandbox repo first; your first real milestone also works as the test).
 - [ ] In the project folder, run `git init -b main` (without it, `git config` says "not in a git directory"), then set your identity for this repo: `git config user.name "Your Name"` and `git config user.email "you@example.com"` (use the name and email on your GitHub account).
 - [ ] Copy everything in this kit into the repo root, commit, and push to main. This is the only time you push straight to main; once the ruleset in section 3 is on, main only changes when you merge a milestone.
-- [ ] From the repo root, run `bash workflow/setup-labels.sh` to create the labels.
+- [ ] From the repo root, in Git Bash, run `bash workflow/setup-labels.sh` to create the labels. In PowerShell, `bash` can start WSL and fail.
 - [ ] Make sure the Claude GitHub App has access to this repo (github.com, Settings, Applications, Claude, Configure).
 
 ## 3. GitHub settings (Settings tab of the repo)
@@ -47,9 +47,11 @@ The CI workflow must stay named `CI` with its job named `test`; the merge workfl
 
 ## 4. Claude Code Projects
 
+The first Claude session you open in the repo asks who builds: threads or Neon. If you chose Neon, this section can wait until you want threads (workflow/neon.md).
+
 - [ ] Signed in to your own Claude account, go to claude.ai/code (or the Code tab of the desktop app), open Projects, and click New project.
 - [ ] Name it after the app, leave Goal empty for now, and under Context add only this repository. Click Create project. (On a first project Claude may start an exploring thread or post Setup recommendations on its own; you can ignore or switch them off.)
-- [ ] Open Project settings (gear icon). In General set Thread model to Sonnet 5.5 and Thread effort to Medium.
+- [ ] Open Project settings (gear icon). In General set Thread model to the newest Sonnet and Thread effort to Medium.
 - [ ] In Memory > Project instructions, paste the text from workflow/project-instructions.md (fill in the two placeholders) and save.
 
 ## 5. Reviewer routines (two)
