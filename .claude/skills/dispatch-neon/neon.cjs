@@ -5,6 +5,7 @@
 //   node .claude/skills/dispatch-neon/neon.cjs check <issue>    check Neon's commits before Claude pushes
 //   node .claude/skills/dispatch-neon/neon.cjs wait <issue> --pr <number>   wait until the pull request needs something
 // The project's own details are in workflow/builder.json. Why each rule exists: workflow/neon.md.
+const { Buffer } = require("node:buffer");
 const { execFileSync, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");

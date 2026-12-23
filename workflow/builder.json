@@ -19,7 +19,8 @@
     "vitest.workspace.*",
     "playwright.config.*",
     "wrangler.*",
-    ".nvmrc"
+    ".nvmrc",
+    "scripts/check-budget.*"
   ],
   "packageJson": true,
   "libraries": "react, react-dom and katex at runtime (every one counts against the 150 KB limit, D-005); for development the tools in docs/architecture.md with their usual companion packages, and the Fontsource packages in D-021",
