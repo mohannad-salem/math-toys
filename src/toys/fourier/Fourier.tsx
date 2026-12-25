@@ -36,6 +36,11 @@ const COPY_LABELS: Record<CopyStatus, string> = {
   failed: "Couldn't copy",
 };
 
+// No animation on navigation (docs/design.md, Motion): jump straight to the section.
+function jumpToSection(): void {
+  document.getElementById('fourier')?.scrollIntoView?.({ behavior: 'instant' });
+}
+
 const DRAW_HINT = 'Draw one loop with your finger or mouse. Lift to finish.';
 const TOO_SHORT_HINT = 'Too short to trace. Draw a bigger loop.';
 
@@ -129,6 +134,8 @@ export default function Fourier({ theme }: ToyProps) {
   const [manualLink, setManualLink] = useState<string | null>(null);
   const copyTimer = useRef<number | null>(null);
   const manualRef = useRef<HTMLInputElement>(null);
+  // Counts blocked copies, so the field is focused and selected after every one of them.
+  const [blockedTaps, setBlockedTaps] = useState(0);
   const drawing = hint !== null;
 
   useEffect(() => {
@@ -139,9 +146,7 @@ export default function Fourier({ theme }: ToyProps) {
     engine.start();
     engineRef.current = engine;
     if (linked) {
-      document.getElementById('fourier')?.scrollIntoView?.({
-        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-      });
+      jumpToSection();
     }
     return () => {
       engine.destroy();
@@ -156,8 +161,35 @@ export default function Fourier({ theme }: ToyProps) {
   }, []);
 
   useEffect(() => {
-    if (manualLink !== null) manualRef.current?.select();
-  }, [manualLink]);
+    if (blockedTaps > 0) {
+      manualRef.current?.focus();
+      manualRef.current?.select();
+    }
+  }, [blockedTaps]);
+
+  // A link pasted into the address bar of an open page changes only the hash: apply it like a
+  // first load. A good link loads its shape; a bad one gives the default π view.
+  useEffect(() => {
+    const onHashChange = () => {
+      const engine = engineRef.current;
+      if (!engine || !location.hash.startsWith(HASH_PREFIX)) return;
+      const points = decodeShareState(location.hash.slice(HASH_PREFIX.length));
+      engine.cancelDrawing();
+      setHint(null);
+      setManualLink(null);
+      setShape(points ? null : 'pi');
+      engine.setShape(points ?? getPresetShape('pi'));
+      setK(DEFAULT_CIRCLES);
+      engine.setCircles(DEFAULT_CIRCLES);
+      const play = !prefersReducedMotion();
+      if (play) engine.play();
+      else engine.pause();
+      setPlaying(play);
+      jumpToSection();
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     engineRef.current?.setTheme(theme);
@@ -230,6 +262,7 @@ export default function Fourier({ theme }: ToyProps) {
       // No clipboard, or it was blocked: show the link instead.
     }
     setManualLink(copied ? null : link);
+    if (!copied) setBlockedTaps((n) => n + 1);
     setCopyStatus(copied ? 'copied' : 'failed');
     // A second tap restarts the 2 seconds, so the label never flips back early.
     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
@@ -298,7 +331,7 @@ export default function Fourier({ theme }: ToyProps) {
           <Button aria-pressed={drawing} onClick={toggleDrawing}>
             {drawing ? 'Cancel drawing' : 'Draw your own'}
           </Button>
-          <Button onClick={() => void copyLink()}>{COPY_LABELS[copyStatus]}</Button>
+          <Button variant="ghost" onClick={() => void copyLink()}>{COPY_LABELS[copyStatus]}</Button>
           {manualLink !== null && (
             <input
               ref={manualRef}

@@ -3,9 +3,11 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Fourier from './Fourier';
+import { FourierEngine } from './engine';
 import {
   GUESS_RANGES,
   clearAt,
+  decodeShareState,
   encodeShareState,
   getPresetShape,
   isGuessInRange,
@@ -441,13 +443,20 @@ describe('Fourier exhibit: share link', () => {
     const section = document.createElement('section');
     section.id = 'fourier';
     document.body.appendChild(section);
-    location.hash = `#fourier=${encodeShareState(getPresetShape('heart'))}`;
+    const heartLink = encodeShareState(getPresetShape('heart'));
+    const setShape = vi.spyOn(FourierEngine.prototype, 'setShape');
+    location.hash = `#fourier=${heartLink}`;
     mount();
+    // The engine got the heart from the link, not π.
+    expect(setShape).toHaveBeenCalledTimes(1);
+    expect(setShape.mock.calls[0][0]).toEqual(decodeShareState(heartLink));
+    expect(setShape.mock.calls[0][0]).not.toEqual(decodeShareState(encodeShareState(getPresetShape('pi'))));
     expect(button('π').getAttribute('aria-pressed')).toBe('false');
     expect(button('Heart').getAttribute('aria-pressed')).toBe('false');
     expect(button('Pause')).toBeTruthy();
     expect((container.querySelector('input[type="range"]') as HTMLInputElement).value).toBe('4');
     expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'instant' });
     unmount();
   });
 
@@ -470,9 +479,18 @@ describe('Fourier exhibit: share link', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     mount();
+    click(button('Heart'));
     await act(async () => click(button('Copy link')));
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText.mock.calls[0][0]).toMatch(/#fourier=v1\.[A-Za-z0-9_-]{342}$/);
+    // The link carries the shape on the stage (the heart), not π.
+    const copied = decodeShareState((writeText.mock.calls[0][0] as string).split('#fourier=')[1]);
+    const heart = decodeShareState(encodeShareState(getPresetShape('heart')));
+    const pi = decodeShareState(encodeShareState(getPresetShape('pi')));
+    const distance = (a: typeof heart, b: typeof heart) =>
+      Math.max(...a!.map((p, i) => Math.hypot(p.x - b![i].x, p.y - b![i].y)));
+    expect(distance(copied, heart)).toBeLessThan(0.02);
+    expect(distance(copied, pi)).toBeGreaterThan(0.1);
     expect(button('Link copied')).toBeTruthy();
     await act(async () => vi.advanceTimersByTime(1500));
     await act(async () => click(button('Link copied')));
@@ -500,5 +518,52 @@ describe('Fourier exhibit: share link', () => {
     expect(button('Copy link')).toBeTruthy();
     unmount();
     vi.useRealTimers();
+  });
+
+  it('focuses and selects the field after every blocked copy, also the second one (criterion 2)', async () => {
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('blocked')) },
+    });
+    mount();
+    for (let tap = 0; tap < 2; tap += 1) {
+      await act(async () => click(button(tap === 0 ? 'Copy link' : "Couldn't copy")));
+      const field = container.querySelector('input[type="text"]') as HTMLInputElement;
+      expect(document.activeElement).toBe(field);
+      expect(field.selectionEnd).toBe(field.value.length);
+      act(() => button("Couldn't copy").focus());
+      expect(document.activeElement).not.toBe(field);
+    }
+    unmount();
+  });
+
+  it('applies a link pasted into an open page: good link loads its shape, bad link gives π (criterion 3)', () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const section = document.createElement('section');
+    section.id = 'fourier';
+    document.body.appendChild(section);
+    const setShape = vi.spyOn(FourierEngine.prototype, 'setShape');
+    mount();
+    click(button('Pause'));
+    const heartLink = encodeShareState(getPresetShape('heart'));
+    act(() => {
+      location.hash = `#fourier=${heartLink}`;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(setShape.mock.calls.at(-1)?.[0]).toEqual(decodeShareState(heartLink));
+    expect(button('π').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Pause')).toBeTruthy();
+    expect((container.querySelector('input[type="range"]') as HTMLInputElement).value).toBe('4');
+    expect(scroll).toHaveBeenLastCalledWith({ behavior: 'instant' });
+    act(() => {
+      location.hash = '#fourier=v1.@@@';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(button('π').getAttribute('aria-pressed')).toBe('true');
+    unmount();
+    // After unmount the listener is gone.
+    const calls = setShape.mock.calls.length;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(setShape.mock.calls.length).toBe(calls);
   });
 });

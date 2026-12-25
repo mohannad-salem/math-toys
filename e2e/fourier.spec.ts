@@ -447,6 +447,12 @@ test.describe('Fourier exhibit: draw your own', () => {
 });
 
 test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
+  const bytesOf = (page: Page, link: string): Promise<number[]> =>
+    page.evaluate((text) => {
+      const b64 = text.split('#fourier=v1.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return [...atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4))].map((c) => c.charCodeAt(0));
+    }, link);
+
   const heartLink = async (page: Page): Promise<string> => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Heart' }).click();
@@ -517,8 +523,48 @@ test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
       'aria-pressed',
       'false',
     );
+    // The stage holds the heart, not π: copying again gives nearly the same bytes (rounding may move a few).
+    await fresh.getByRole('button', { name: 'Copy link' }).click();
+    const again = await fresh.evaluate(() => navigator.clipboard.readText());
+    const [first, second] = [await bytesOf(fresh, link), await bytesOf(fresh, again)];
+    expect(second).toHaveLength(256);
+    second.forEach((byte, i) => expect(Math.abs(byte - first[i])).toBeLessThanOrEqual(3));
     await expect.poll(() => fresh.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expect(fresh.locator('#fourier')).toBeInViewport();
+  });
+
+  test('pasting a link into an open page loads it without a reload, and jumps there', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const link = await heartLink(page);
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
+    await page.evaluate((url) => {
+      location.hash = new URL(url).hash;
+    }, link);
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('slider', { name: /^Circles/ })).toHaveValue('4');
+    await expect(page.locator('#fourier')).toBeInViewport();
+    await page.evaluate(() => {
+      location.hash = '#fourier=v1.@@@';
+    });
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a second blocked copy puts focus back on the link field', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('blocked')) },
+      });
+    });
+    await page.goto('/');
+    const field = page.getByRole('textbox', { name: 'Link to copy by hand' });
+    for (let tap = 0; tap < 2; tap += 1) {
+      await page.getByRole('button', { name: /^(Copy link|Couldn't copy)$/ }).click();
+      await expect(field).toBeFocused();
+    }
   });
 
   test('a bad link opens the default π view', async ({ page }) => {
