@@ -7,7 +7,8 @@ import { CsDrawer } from '../../shared/ui/CsDrawer';
 import { FoldedSection } from '../../shared/ui/FoldedSection';
 import { Slider } from '../../shared/ui/Slider';
 import { DEFAULT_CIRCLES, FourierEngine, type DrawingResult, type FourierStats } from './engine';
-import { SAMPLE_COUNT, getPresetShape, type ShapeId } from './math';
+import { SAMPLE_COUNT, clearAt, getPresetShape, type GuessRange, type ShapeId } from './math';
+import { Predict, type PredictRound } from './Predict';
 import './fourier.css';
 
 const SHAPE_CHIPS: readonly { id: ShapeId; label: string }[] = [
@@ -95,6 +96,7 @@ export default function Fourier({ theme }: ToyProps) {
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
   const [k, setK] = useState(DEFAULT_CIRCLES);
   const [shape, setShape] = useState<ShapeId | null>('pi');
+  const [round, setRound] = useState<PredictRound | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const drawing = hint !== null;
 
@@ -163,6 +165,23 @@ export default function Fourier({ theme }: ToyProps) {
   const changeCircles = (next: number) => {
     setK(next);
     engineRef.current?.setCircles(next);
+    // The first time the slider reaches the clear point after a guess, the reply reveals it.
+    setRound((current) =>
+      current && !current.revealed && next >= clearAt ? { ...current, revealed: true } : current,
+    );
+  };
+
+  const guess = (range: GuessRange) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    stopDrawing();
+    setShape('pi');
+    engine.setShape(getPresetShape('pi'));
+    setK(1);
+    engine.setCircles(1);
+    engine.play();
+    setPlaying(true);
+    setRound({ guess: range, revealed: false });
   };
 
   const chooseShape = (id: ShapeId) => {
@@ -174,6 +193,7 @@ export default function Fourier({ theme }: ToyProps) {
   return (
     <>
       <div className="stage">
+        <Predict round={round} onGuess={guess} />
         <div className="stage-box">
           <canvas
             ref={canvasRef}
