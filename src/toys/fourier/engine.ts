@@ -1,6 +1,14 @@
 import { EngineLifecycle, Throttle, browserEnv, cappedPixelRatio } from '../../shared/engine';
 import type { EngineEnv, FrameInfo } from '../../shared/engine';
-import { SAMPLE_COUNT, dft, evaluateEpicycles, evaluateTip, measureGap, prepareShape } from './math';
+import {
+  SAMPLE_COUNT,
+  dft,
+  evaluateEpicycles,
+  evaluateTip,
+  isDrawingAccepted,
+  measureGap,
+  prepareShape,
+} from './math';
 import type { Epicycle, Point } from './math';
 
 export type Theme = 'light' | 'dark';
@@ -26,6 +34,16 @@ export interface FourierStats {
   readonly k: number;
   /** Pixel ratio in use (capped at 2). */
   readonly pixelRatio: number;
+}
+
+/** What happened when the visitor lifted the pointer in drawing mode. */
+export type DrawingResult = 'accepted' | 'too-short';
+
+export interface DrawingHandlers {
+  /** A stroke has started (the pointer went down on the stage). */
+  readonly onStroke?: () => void;
+  /** The stroke ended. 'accepted' means drawing mode is over and the drawing is the new shape. */
+  readonly onResult: (result: DrawingResult) => void;
 }
 
 export interface FourierEngineOptions {
@@ -54,6 +72,10 @@ export const CANVAS_COLORS = {
 const TRACE_WIDTH = 3.2;
 const STAGE_FILL = 0.36; // shape [-1, 1] spans 72% of the stage's shorter side
 const SMOOTHING = 0.9;
+/** A pointer move is kept as a point only when it is this far (in math units) from the last one. */
+const MIN_POINT_SPACING = 0.01;
+/** The stage's shorter side, in math units: the unit that "10% of the stage" is measured in. */
+const STAGE_SIZE = 1 / STAGE_FILL;
 
 export class FourierEngine {
   private readonly canvas: HTMLCanvasElement;
@@ -80,6 +102,12 @@ export class FourierEngine {
   private frameMs = 0;
   private fps = 0;
 
+  private drawingHandlers: DrawingHandlers | null = null;
+  /** The stroke being drawn, in math coordinates (y grows upward). Null between strokes. */
+  private pen: Point[] | null = null;
+  /** The pointer that started the stroke; every other pointer is ignored until it ends. */
+  private penPointerId: number | null = null;
+
   constructor(canvas: HTMLCanvasElement, options: FourierEngineOptions = {}) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D is not available');
@@ -98,6 +126,11 @@ export class FourierEngine {
       onFrame: (frame) => this.frame(frame),
       onResize: () => this.resize(),
     });
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('pointermove', this.onPointerMove);
+    canvas.addEventListener('pointerup', this.onPointerEnd);
+    canvas.addEventListener('pointercancel', this.onPointerEnd);
+    canvas.addEventListener('pointerleave', this.onPointerEnd);
   }
 
   /** Starts on mount. With reduced motion it starts paused and shows the whole curve. */
@@ -145,11 +178,107 @@ export class FourierEngine {
     return this.lifecycle.playing;
   }
 
+  get drawing(): boolean {
+    return this.drawingHandlers !== null;
+  }
+
+  /**
+   * Enters drawing mode: the stage takes the pointer (the page does not scroll under it) and shows
+   * the stroke as it is drawn. Lifting the pointer, or leaving the stage, finishes the stroke.
+   */
+  startDrawing(handlers: DrawingHandlers): void {
+    this.drawingHandlers = handlers;
+    this.pen = null;
+    this.canvas.style.touchAction = 'none';
+    this.canvas.style.cursor = 'crosshair';
+    this.lifecycle.invalidate();
+  }
+
+  /** Leaves drawing mode and keeps the previous shape. */
+  cancelDrawing(): void {
+    if (!this.drawingHandlers) return;
+    this.endDrawing();
+    this.lifecycle.invalidate();
+  }
+
   /** Cancels the animation frame and removes every listener, observer and timer. */
   destroy(): void {
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('pointermove', this.onPointerMove);
+    this.canvas.removeEventListener('pointerup', this.onPointerEnd);
+    this.canvas.removeEventListener('pointercancel', this.onPointerEnd);
+    this.canvas.removeEventListener('pointerleave', this.onPointerEnd);
+    this.endDrawing();
     this.lifecycle.destroy();
     this.statsThrottle.cancel();
   }
+
+  private endDrawing(): void {
+    this.drawingHandlers = null;
+    this.pen = null;
+    this.penPointerId = null;
+    this.canvas.style.touchAction = '';
+    this.canvas.style.cursor = '';
+  }
+
+  /** Converts a pointer position back to math coordinates, as draw() converts them forward. */
+  private toMath(event: PointerEvent): Point {
+    const rect = this.canvas.getBoundingClientRect();
+    const scale = Math.min(this.width, this.height) * STAGE_FILL;
+    return {
+      x: (event.clientX - rect.left - this.width / 2) / scale,
+      y: (this.height / 2 - (event.clientY - rect.top)) / scale,
+    };
+  }
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (!this.drawingHandlers || event.button > 0 || this.penPointerId !== null) return;
+    event.preventDefault();
+    this.penPointerId = event.pointerId;
+    this.pen = [this.toMath(event)];
+    this.drawingHandlers.onStroke?.();
+    this.lifecycle.invalidate();
+  };
+
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (!this.pen || event.pointerId !== this.penPointerId) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const inside =
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom;
+    // A finger keeps its pointer captured outside the stage, so leaving is checked here too.
+    if (!inside) {
+      this.onPointerEnd();
+      return;
+    }
+    const point = this.toMath(event);
+    const last = this.pen[this.pen.length - 1];
+    if (Math.hypot(point.x - last.x, point.y - last.y) > MIN_POINT_SPACING) {
+      this.pen.push(point);
+      this.lifecycle.invalidate();
+    }
+  };
+
+  /** Lifting the pointer, a cancelled touch and leaving the stage all finish the stroke. */
+  private readonly onPointerEnd = (event?: PointerEvent): void => {
+    const handlers = this.drawingHandlers;
+    const pen = this.pen;
+    if (!handlers || !pen) return;
+    if (event && event.pointerId !== this.penPointerId) return;
+    this.pen = null;
+    this.penPointerId = null;
+    if (!isDrawingAccepted(pen, STAGE_SIZE)) {
+      handlers.onResult('too-short');
+      this.lifecycle.invalidate();
+      return;
+    }
+    this.endDrawing();
+    this.setShape(pen);
+    this.lifecycle.play();
+    handlers.onResult('accepted');
+  };
 
   /** Clears the old trace and starts a new loop from the beginning. */
   private restartTrace(): void {
@@ -239,6 +368,19 @@ export class FourierEngine {
       points.forEach((p, i) => (i === 0 ? ctx.moveTo(px(p.x), py(p.y)) : ctx.lineTo(px(p.x), py(p.y))));
       if (close) ctx.closePath();
     };
+
+    // In drawing mode only the visitor's stroke is shown; the old shape returns afterwards.
+    if (this.drawingHandlers) {
+      if (this.pen && this.pen.length > 1) {
+        ctx.lineWidth = TRACE_WIDTH;
+        ctx.strokeStyle = colors.trace;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        path(this.pen, false);
+        ctx.stroke();
+      }
+      return;
+    }
 
     // Dashed target shape.
     ctx.lineWidth = 1.25;

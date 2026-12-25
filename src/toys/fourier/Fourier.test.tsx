@@ -282,3 +282,49 @@ describe('Fourier exhibit: unmounting (criterion 10)', () => {
     expect(tally.timers.size).toBe(0);
   });
 });
+
+describe('Fourier exhibit: draw your own', () => {
+  it('toggles drawing mode, shows the hint and leaves it on Cancel and on Escape (criteria 1, 3)', () => {
+    mount();
+    expect(button('Draw your own').getAttribute('aria-pressed')).toBe('false');
+    const hint = container.querySelector('.stage-hint') as HTMLElement;
+    expect(hint.hidden).toBe(true);
+
+    click(button('Draw your own'));
+    expect(button('Cancel drawing').getAttribute('aria-pressed')).toBe('true');
+    expect(hint.hidden).toBe(false);
+    expect(hint.textContent).toBe('Draw one loop with your finger or mouse. Lift to finish.');
+
+    click(button('Cancel drawing'));
+    expect(button('Draw your own').getAttribute('aria-pressed')).toBe('false');
+    expect(hint.hidden).toBe(true);
+    expect(button('π').getAttribute('aria-pressed')).toBe('true');
+
+    click(button('Draw your own'));
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(button('Draw your own')).toBeTruthy();
+    expect(hint.hidden).toBe(true);
+    unmount();
+  });
+
+  it('leaves drawing mode when a shape chip is chosen', () => {
+    mount();
+    click(button('Draw your own'));
+    click(button('Star'));
+    expect(button('Draw your own').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Star').getAttribute('aria-pressed')).toBe('true');
+    unmount();
+  });
+
+  it('removes the Escape listener after drawing mode ends and on unmount', () => {
+    mount();
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    click(button('Draw your own'));
+    expect(add.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
+    unmount();
+    expect(remove.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
+  });
+});

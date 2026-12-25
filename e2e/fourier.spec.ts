@@ -243,7 +243,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const toy = page.locator('#fourier');
       const controls = toy.locator('button, input, summary');
       const count = await controls.count();
-      expect(count).toBe(7); // Pause, the slider, 3 chips and 2 folded-section summaries
+      expect(count).toBe(8); // Pause, the slider, 3 chips, Draw your own and 2 folded-section summaries
       for (let i = 0; i < count; i += 1) {
         const box = await controls.nth(i).boundingBox();
         expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
@@ -294,5 +294,154 @@ test.describe('Fourier exhibit: theme and lifecycle', () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+const DRAW_HINT = 'Draw one loop with your finger or mouse. Lift to finish.';
+const TOO_SHORT_HINT = 'Too short to trace. Draw a bigger loop.';
+
+/** Presses at the stage's centre-right and moves round a circle of `radius` px, without lifting. */
+async function dragLoop(page: Page, radius: number, steps = 40): Promise<void> {
+  const box = await page.locator('canvas').boundingBox();
+  if (!box) throw new Error('No canvas');
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  await page.mouse.move(cx + radius, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i += 1) {
+    const a = (i / steps) * 2 * Math.PI;
+    await page.mouse.move(cx + radius * Math.cos(a), cy + radius * Math.sin(a));
+  }
+}
+
+test.describe('Fourier exhibit: draw your own', () => {
+  const drawButton = (page: Page) => page.getByRole('button', { name: 'Draw your own' });
+  const cancelButton = (page: Page) =>
+    page.getByRole('button', { name: 'Cancel drawing', pressed: true });
+
+  test('enters drawing mode with the hint, and the stage takes the pointer (criteria 1, 2)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(drawButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText(DRAW_HINT)).toBeHidden();
+    await drawButton(page).click();
+    await expect(cancelButton(page)).toBeVisible();
+    const hint = page.getByText(DRAW_HINT);
+    await expect(hint).toBeVisible();
+    // The hint sits along the bottom of the stage.
+    const stage = await page.locator('.stage-box').boundingBox();
+    const hintBox = await hint.boundingBox();
+    expect(hintBox && stage && hintBox.y + hintBox.height > stage.y + stage.height - 20).toBe(true);
+    await expect(page.locator('canvas')).toHaveCSS('touch-action', 'none');
+  });
+
+  test('a good drawing becomes the new shape and starts playing (criteria 2, 5)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await drawButton(page).click();
+    // In drawing mode the old shape is hidden: the stage is blank until the stroke starts.
+    await expect.poll(() => drawnPixels(page)).toBe(0);
+    await dragLoop(page, 100);
+    await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
+    await page.mouse.up();
+    await expect(page.getByText(DRAW_HINT)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Draw your own' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    for (const name of ['π', 'Star', 'Heart']) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+    }
+    // A chip still replaces the drawn shape.
+    await page.getByRole('button', { name: 'Star' }).click();
+    await expect(page.getByRole('button', { name: 'Star' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a too-short drawing is refused and drawing mode stays on (criterion 4)', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await drawButton(page).click();
+    await dragLoop(page, 100, 8);
+    await page.mouse.up();
+    await expect(page.getByText(TOO_SHORT_HINT)).toBeVisible();
+    await expect(cancelButton(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
+    // A bigger loop on the second try is accepted.
+    await dragLoop(page, 100);
+    await page.mouse.up();
+    await expect(page.getByText(TOO_SHORT_HINT)).toBeHidden();
+    await expect(drawButton(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a loop smaller than 10% of the stage is refused (criterion 4)', async ({ page }) => {
+    await page.goto('/');
+    await drawButton(page).click();
+    const box = await page.locator('canvas').boundingBox();
+    const radius = (box?.width ?? 400) * 0.03;
+    await dragLoop(page, radius, 60);
+    await page.mouse.up();
+    await expect(page.getByText(TOO_SHORT_HINT)).toBeVisible();
+    await expect(cancelButton(page)).toBeVisible();
+  });
+
+  test('Cancel drawing leaves drawing mode and keeps the shape (criterion 3)', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Heart' }).click();
+    await drawButton(page).click();
+    await expect.poll(() => drawnPixels(page)).toBe(0);
+    await cancelButton(page).click();
+    // The previous shape comes back.
+    await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
+    await expect(drawButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText(DRAW_HINT)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Heart' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('canvas')).not.toHaveCSS('touch-action', 'none');
+  });
+
+  test('Escape leaves drawing mode and keeps the shape (criterion 3)', async ({ page }) => {
+    await page.goto('/');
+    await drawButton(page).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
+    await expect(drawButton(page)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText(DRAW_HINT)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the pointer leaving the stage counts as lifting (criterion 2)', async ({ page }) => {
+    await page.goto('/');
+    await drawButton(page).click();
+    await dragLoop(page, 100);
+    // Still down: now leave the stage.
+    await page.mouse.move(2, 2);
+    await expect(page.getByText(DRAW_HINT)).toBeHidden();
+    await expect(drawButton(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'false');
+    await page.mouse.up();
+  });
+
+  test('on a phone-sized screen the stage takes the pointer and the page stays put (criterion 2)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto('/');
+    await drawButton(page).click();
+    // The browser scrolls a pointer-driven page only where touch-action allows it: none here.
+    await expect(page.locator('canvas')).toHaveCSS('touch-action', 'none');
+    await page.locator('canvas').scrollIntoViewIfNeeded();
+    const before = await page.evaluate(() => window.scrollY);
+    await dragLoop(page, 80);
+    await page.mouse.up();
+    expect(await page.evaluate(() => window.scrollY)).toBe(before);
+    await expect(drawButton(page)).toBeVisible();
   });
 });

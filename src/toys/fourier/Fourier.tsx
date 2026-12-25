@@ -1,12 +1,12 @@
 import katex from 'katex';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ToyProps } from '../../page/useToyLoader';
 import { Button } from '../../shared/ui/Button';
 import { Chip } from '../../shared/ui/Chip';
 import { CsDrawer } from '../../shared/ui/CsDrawer';
 import { FoldedSection } from '../../shared/ui/FoldedSection';
 import { Slider } from '../../shared/ui/Slider';
-import { DEFAULT_CIRCLES, FourierEngine, type FourierStats } from './engine';
+import { DEFAULT_CIRCLES, FourierEngine, type DrawingResult, type FourierStats } from './engine';
 import { SAMPLE_COUNT, getPresetShape, type ShapeId } from './math';
 import './fourier.css';
 
@@ -15,6 +15,9 @@ const SHAPE_CHIPS: readonly { id: ShapeId; label: string }[] = [
   { id: 'star', label: 'Star' },
   { id: 'heart', label: 'Heart' },
 ];
+
+const DRAW_HINT = 'Draw one loop with your finger or mouse. Lift to finish.';
+const TOO_SHORT_HINT = 'Too short to trace. Draw a bigger loop.';
 
 const DFT_TEX = 'X_k = \\frac{1}{N}\\sum_{n=0}^{N-1} x_n\\, e^{-2\\pi i k n / N}';
 
@@ -92,6 +95,8 @@ export default function Fourier({ theme }: ToyProps) {
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
   const [k, setK] = useState(DEFAULT_CIRCLES);
   const [shape, setShape] = useState<ShapeId | null>('pi');
+  const [hint, setHint] = useState<string | null>(null);
+  const drawing = hint !== null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -110,6 +115,43 @@ export default function Fourier({ theme }: ToyProps) {
     engineRef.current?.setTheme(theme);
   }, [theme]);
 
+  const stopDrawing = useCallback(() => {
+    engineRef.current?.cancelDrawing();
+    setHint(null);
+  }, []);
+
+  useEffect(() => {
+    if (!drawing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') stopDrawing();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawing, stopDrawing]);
+
+  const toggleDrawing = () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (drawing) {
+      stopDrawing();
+      return;
+    }
+    setHint(DRAW_HINT);
+    engine.startDrawing({
+      // A new stroke clears the hint, so it does not cover the drawing.
+      onStroke: () => setHint(''),
+      onResult: (result: DrawingResult) => {
+        if (result === 'too-short') {
+          setHint(TOO_SHORT_HINT);
+          return;
+        }
+        setHint(null);
+        setShape(null);
+        setPlaying(true);
+      },
+    });
+  };
+
   const togglePlaying = () => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -124,6 +166,7 @@ export default function Fourier({ theme }: ToyProps) {
   };
 
   const chooseShape = (id: ShapeId) => {
+    stopDrawing();
     setShape(id);
     engineRef.current?.setShape(getPresetShape(id));
   };
@@ -141,6 +184,9 @@ export default function Fourier({ theme }: ToyProps) {
           <span className="stage-live" aria-hidden="true">
             EXHIBIT 01 · LIVE
           </span>
+          <p className="stage-hint" role="status" hidden={!hint}>
+            {hint}
+          </p>
         </div>
         <div className="controls">
           <Button variant="main" onClick={togglePlaying}>
@@ -159,6 +205,9 @@ export default function Fourier({ theme }: ToyProps) {
               </Chip>
             ))}
           </div>
+          <Button aria-pressed={drawing} onClick={toggleDrawing}>
+            {drawing ? 'Cancel drawing' : 'Draw your own'}
+          </Button>
         </div>
       </div>
 
