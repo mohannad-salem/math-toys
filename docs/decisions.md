@@ -10,6 +10,8 @@ When a milestone is finished, the design partner's "milestone close" session mov
 
 ## Rules in force
 
+- D-023: The closing line of the Fourier "CS under the hood" section says the plain DFT runs once "in a few milliseconds", never "in under a millisecond". (page-frame-fourier)
+- D-022: While the Fourier toy plays, the finished traced curve stays on screen after the first loop and the circles keep running along it; the trace is still cleared when the visitor moves the slider, loads a shape or a drawing, or starts a guess round. (page-frame-fourier)
 - D-021: Fonts are stored in the project and never loaded from Google Fonts or any other site: Fontsource npm packages as development dependencies (Archivo variable with width and weight axes, Public Sans 400 and 600, IBM Plex Mono 400 and 500), bundled by Vite into the built site. (page-frame-fourier)
 - D-020: No haptics (vibration) anywhere in the app. (project-design)
 - D-019: Every toy shows "Loading the exhibit…" on its stage while its code loads, and on failure (offline included) "This exhibit didn't load. Check your connection, then try again." with a main-style Try again button that retries. (project-design)
@@ -45,6 +47,20 @@ Decision: what Mohannad chose
 Why: his reason, in a sentence or two
 Applies to: which parts of the app this rule covers
 ```
+
+## D-023: The DFT runs "in a few milliseconds" (2026-12-25)
+Question: the closing line of "CS under the hood" said the DFT runs "in under a millisecond", but the live readout just above it measured about 2 ms on Mohannad's PC. Does the line change? (page-frame-fourier milestone)
+Options considered: A. correct the words; B. leave them.
+Decision: A. The full line is now: "Why not the faster FFT? At 256 points the plain DFT runs once in a few milliseconds, and the code stays short enough to read in one go."
+Why: the old line contradicted the number shown on the same page.
+Applies to: the Fourier toy's "CS under the hood" section (page-frame-fourier, criterion 22).
+
+## D-022: The finished Fourier curve stays while playing (2026-12-25)
+Question: what happens to the traced curve when a 9-second loop ends and the next one starts? (page-frame-fourier milestone; the engine built in #18 wipes it)
+Options considered: A. keep the finished curve; B. wipe it at each new loop, as the engine in #18 does.
+Decision: A. After the first loop the whole curve stays visible, and the circles keep running along it. The trace is still cleared when the visitor moves the slider, loads a shape or a drawing, or starts a guess round.
+Why: the approved mockup keeps the shape visible. The predict prompt also asks people to watch for the moment the π appears, which fails if the finished shape vanishes at once.
+Applies to: the Fourier engine and its stage (page-frame-fourier, criterion 12).
 
 ## D-021: Fonts are stored in the project (2026-12-13)
 Question: where do the page's fonts come from? (raised by Mohannad, page-frame-fourier milestone)
