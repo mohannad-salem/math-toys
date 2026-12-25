@@ -3,6 +3,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Fourier from './Fourier';
+import { GUESS_RANGES, clearAt, isGuessInRange, type GuessRange } from './math';
 
 /** Counts what the engine starts, so a test can check that unmounting leaves nothing running. */
 interface Tally {
@@ -326,5 +327,98 @@ describe('Fourier exhibit: draw your own', () => {
     expect(add.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
     unmount();
     expect(remove.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(1);
+  });
+});
+
+describe('Fourier exhibit: predict prompt (criteria 18, 19)', () => {
+  function setSlider(value: number): void {
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(slider, String(value));
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+  const reply = () => container.querySelector('.predict-reply') as HTMLElement;
+  const rightRange = () => GUESS_RANGES.find((r) => isGuessInRange(r)) as GuessRange;
+  const wrongRange = () => GUESS_RANGES.find((r) => !isGuessInRange(r)) as GuessRange;
+
+  it('shows the tag, the question and the three range chips', () => {
+    mount();
+    expect(container.querySelector('.predict-tag')?.textContent).toBe('Predict');
+    expect(container.querySelector('.predict-q')?.textContent).toBe(
+      'How many circles does it take to draw a clear π?',
+    );
+    const chips = [...container.querySelectorAll('[aria-label="Your guess"] button')];
+    expect(chips.map((c) => c.textContent)).toEqual(GUESS_RANGES.map((r) => r.label));
+    expect(reply().getAttribute('role')).toBe('status');
+    expect(reply().textContent).toBe('');
+    unmount();
+  });
+
+  it('a guess presses the chip, loads π, resets the slider to 1 and keeps playing', () => {
+    mount();
+    setSlider(60);
+    click(button('Pause'));
+    click(button('Star'));
+    const range = wrongRange();
+    click(button(range.label));
+    expect(button(range.label).getAttribute('aria-pressed')).toBe('true');
+    expect(button('π').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Star').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Pause')).toBeTruthy();
+    expect(container.querySelector('input[type="range"]')?.closest('label')?.textContent).toBe(
+      'Circles 1 / 256',
+    );
+    expect(reply().textContent).toBe(
+      `Your guess: ${range.label}. The slider is back at 1 circle. Drag it up and watch for the moment the π appears.`,
+    );
+    unmount();
+  });
+
+  it('tells a right guess when the slider first reaches clearAt', () => {
+    mount();
+    const range = rightRange();
+    click(button(range.label));
+    setSlider(clearAt - 1);
+    expect(reply().textContent).toContain('Your guess:');
+    setSlider(clearAt);
+    expect(reply().textContent).toBe(
+      `The π became clear at ${clearAt} circles. You guessed ${range.label}, so you were right.`,
+    );
+    // Moving back down does not undo the reveal.
+    setSlider(1);
+    expect(reply().textContent).toContain('became clear');
+    unmount();
+  });
+
+  it('tells a wrong guess, and a jump past clearAt counts', () => {
+    mount();
+    const range = wrongRange();
+    click(button(range.label));
+    setSlider(256);
+    expect(reply().textContent).toBe(
+      `The π became clear at ${clearAt} circles. You guessed ${range.label}, so not quite this time.`,
+    );
+    unmount();
+  });
+
+  it('starts a new round on a second guess, and a double tap keeps the same round', () => {
+    mount();
+    click(button(wrongRange().label));
+    setSlider(clearAt);
+    expect(reply().textContent).toContain('became clear');
+    const right = rightRange();
+    click(button(right.label));
+    click(button(right.label));
+    expect(button(right.label).getAttribute('aria-pressed')).toBe('true');
+    expect(reply().textContent).toBe(
+      `Your guess: ${right.label}. The slider is back at 1 circle. Drag it up and watch for the moment the π appears.`,
+    );
+    setSlider(clearAt + 5);
+    expect(reply().textContent).toBe(
+      `The π became clear at ${clearAt} circles. You guessed ${right.label}, so you were right.`,
+    );
+    unmount();
   });
 });
