@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeEnv, fakeCanvas } from '../../shared/engine/fakeEnv';
 import { CANVAS_COLORS, FourierEngine, LOOP_MS } from './engine';
 import type { FourierStats } from './engine';
-import { PI_POINTS, dft, measureGap, prepareShape } from './math';
+import { PI_POINTS, dft, evaluateTip, measureGap, prepareShape } from './math';
 
 function setup(options: { reduced?: boolean; ratio?: number } = {}) {
   const env = new FakeEnv();
@@ -21,6 +21,40 @@ function setup(options: { reduced?: boolean; ratio?: number } = {}) {
   engine.setShape(PI_POINTS);
   engine.start();
   return { env, canvas, calls, stats, statTimes, engine };
+}
+
+
+// The default fake canvas is 400 x 300: the stage scale is min(w, h) * 0.36 and y is flipped.
+const SCALE = 300 * 0.36;
+const toCanvas = (p: { x: number; y: number }): { x: number; y: number } => ({
+  x: 200 + p.x * SCALE,
+  y: 150 - p.y * SCALE,
+});
+const PI_TARGET = prepareShape(PI_POINTS);
+const PI_CIRCLES = dft(PI_TARGET);
+
+type Calls = { name: string; args: unknown[] }[];
+
+/** The points of the trace path (3.2 px line) in the last frame of `calls`. */
+function tracePoints(calls: Calls): { x: number; y: number }[] {
+  const start = calls.map((c) => (c.name === 'set:lineWidth' ? c.args[0] : null)).lastIndexOf(3.2);
+  const out: { x: number; y: number }[] = [];
+  for (const c of calls.slice(start)) {
+    if (c.name === 'stroke') break;
+    if (c.name === 'moveTo' || c.name === 'lineTo') out.push({ x: c.args[0] as number, y: c.args[1] as number });
+  }
+  return out;
+}
+
+/** The centre of the tip dot: the last arc drawn. */
+function tipDot(calls: Calls): { x: number; y: number } {
+  const arc = calls.filter((c) => c.name === 'arc').pop();
+  return { x: arc?.args[0] as number, y: arc?.args[1] as number };
+}
+
+/** Plays for `ms` of running time in steps of `stepMs`. */
+function play(env: FakeEnv, ms: number, stepMs = 100): void {
+  for (let t = 0; t < ms; t += stepMs) env.step(stepMs);
 }
 
 function strokeColors(calls: { name: string; args: unknown[] }[]): unknown[] {
@@ -221,7 +255,84 @@ describe('FourierEngine', () => {
     engine.destroy();
   });
 
-  it('keeps the 9 second loop', () => {
-    expect(LOOP_MS).toBe(9000);
+  it('loops every 9 seconds', () => {
+    const { env, calls, engine } = setup();
+    env.step(); // first frame: dt is 0
+    play(env, 8900);
+    expect(tracePoints(calls).length).toBeGreaterThan(500);
+    play(env, 200);
+    const afterWrap = tracePoints(calls).length;
+    expect(afterWrap).toBeGreaterThan(1);
+    expect(afterWrap).toBeLessThan(20);
+    engine.destroy();
   });
+
+  it('moves the tip along the curve while playing', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    play(env, 2000);
+    const first = tipDot(calls);
+    const expectedFirst = toCanvas(evaluateTip(PI_CIRCLES, 4, 2000 / LOOP_MS));
+    expect(first.x).toBeCloseTo(expectedFirst.x, 3);
+    expect(first.y).toBeCloseTo(expectedFirst.y, 3);
+    play(env, 3000);
+    const second = tipDot(calls);
+    const expectedSecond = toCanvas(evaluateTip(PI_CIRCLES, 4, 5000 / LOOP_MS));
+    expect(second.x).toBeCloseTo(expectedSecond.x, 3);
+    expect(second.y).toBeCloseTo(expectedSecond.y, 3);
+    expect(Math.hypot(first.x - second.x, first.y - second.y)).toBeGreaterThan(5);
+    engine.destroy();
+  });
+
+  it('shows the whole curve for the current k while paused', () => {
+    const { env, calls, engine } = setup({ reduced: true });
+    const check = (k: number): void => {
+      const from = calls.length;
+      env.step();
+      const drawn = tracePoints(calls.slice(from));
+      expect(drawn.length).toBe(513);
+      drawn.forEach((p, i) => {
+        const want = toCanvas(evaluateTip(PI_CIRCLES, k, i / 512));
+        expect(p.x).toBeCloseTo(want.x, 6);
+        expect(p.y).toBeCloseTo(want.y, 6);
+      });
+    };
+    check(4);
+    engine.setCircles(10);
+    check(10);
+    engine.destroy();
+  });
+
+  it('reports the gap for the new k after setCircles', () => {
+    const { env, stats, engine } = setup({ reduced: true });
+    env.step();
+    engine.setCircles(10);
+    env.step();
+    env.advance(300);
+    const last = stats[stats.length - 1];
+    expect(last.k).toBe(10);
+    expect(last.gap).toBeCloseTo(measureGap(PI_TARGET, PI_CIRCLES, 10), 10);
+    expect(last.gap).not.toBeCloseTo(measureGap(PI_TARGET, PI_CIRCLES, 4), 4);
+    engine.destroy();
+  });
+
+  it('reports how long the DFT took', () => {
+    const env = new FakeEnv();
+    env.reduced = true;
+    const { canvas } = fakeCanvas();
+    const stats: FourierStats[] = [];
+    const engine = new FourierEngine(canvas, { env, onStats: (s) => stats.push(s) });
+    const realNow = env.now;
+    env.now = () => {
+      env.time += 5;
+      return env.time;
+    };
+    engine.setShape(PI_POINTS);
+    env.now = realNow;
+    engine.start();
+    env.step();
+    expect(stats[0].dftMs).toBe(5);
+    engine.destroy();
+  });
+
 });
