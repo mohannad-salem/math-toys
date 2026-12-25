@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   deviceTheme,
   getStorage,
@@ -17,6 +17,8 @@ function currentTheme(): Theme {
 /** The page theme. It follows the device until the visitor uses the switch; then their choice is kept (D-018). */
 export function useTheme(): { theme: Theme; toggle: () => void } {
   const [theme, setTheme] = useState<Theme>(currentTheme);
+  // A pick stays for the visit even when storage is blocked and nothing was saved.
+  const picked = useRef(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -26,7 +28,7 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
     if (typeof matchMedia !== 'function') return;
     const query = matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => {
-      if (readSavedTheme(getStorage()) === null) setTheme(deviceTheme());
+      if (!picked.current && readSavedTheme(getStorage()) === null) setTheme(deviceTheme());
     };
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
@@ -34,6 +36,7 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
 
   const toggle = useCallback(() => {
     const next = otherTheme(theme);
+    picked.current = true;
     saveTheme(getStorage(), next);
     setTheme(next);
   }, [theme]);

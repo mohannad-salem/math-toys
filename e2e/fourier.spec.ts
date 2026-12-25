@@ -476,6 +476,16 @@ test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
     });
   });
 
+  test('Copy link leaves out the query string of the page address', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/?ref=abc');
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toBe(`${new URL(page.url()).origin}/#fourier=${link.split('#fourier=')[1]}`);
+    expect(link).toMatch(/\/#fourier=v1\./);
+    expect(link).not.toContain('?');
+  });
+
   test('double-tapping Copy link keeps the label right', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');

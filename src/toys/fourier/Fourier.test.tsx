@@ -432,6 +432,83 @@ describe('Fourier exhibit: predict prompt (criteria 18, 19)', () => {
   });
 });
 
+describe('Fourier exhibit: a new shape ends the guess round (D-024)', () => {
+  const reply = () => container.querySelector('.predict-reply') as HTMLElement;
+  const anyChipPressed = () =>
+    [...container.querySelectorAll('[aria-label="Your guess"] button')].some(
+      (c) => c.getAttribute('aria-pressed') === 'true',
+    );
+  function setSlider(value: number): void {
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(slider, String(value));
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+  const expectNoRound = () => {
+    expect(anyChipPressed()).toBe(false);
+    expect(reply().textContent).toBe('');
+  };
+  // A fake drawing: the engine reports the result the test asks for.
+  function draw(result: 'accepted' | 'too-short'): void {
+    vi.spyOn(FourierEngine.prototype, 'startDrawing').mockImplementation((handlers) => {
+      (handlers as { onResult: (r: unknown) => void }).onResult(result);
+    });
+    click(button('Draw your own'));
+  }
+
+  for (const revealed of [false, true]) {
+    for (const id of ['Star', 'Heart']) {
+      it(`picking ${id} ${revealed ? 'after' : 'before'} the reveal clears the round`, () => {
+        mount();
+        click(button(GUESS_RANGES[0].label));
+        if (revealed) setSlider(clearAt);
+        click(button(id));
+        expectNoRound();
+        setSlider(256);
+        expectNoRound();
+        unmount();
+      });
+    }
+    it(`an accepted drawing ${revealed ? 'after' : 'before'} the reveal clears the round`, () => {
+      mount();
+      click(button(GUESS_RANGES[0].label));
+      if (revealed) setSlider(clearAt);
+      draw('accepted');
+      expectNoRound();
+      setSlider(256);
+      expectNoRound();
+      unmount();
+    });
+  }
+
+  it('keeps the round on the π chip, a refused drawing and Cancel drawing, and a new range starts a new one', () => {
+    mount();
+    const first = GUESS_RANGES[0];
+    click(button(first.label));
+    click(button('π'));
+    expect(button(first.label).getAttribute('aria-pressed')).toBe('true');
+    click(button('Draw your own'));
+    click(button('Cancel drawing'));
+    expect(button(first.label).getAttribute('aria-pressed')).toBe('true');
+    expect(reply().textContent).toContain('Your guess:');
+    unmount();
+
+    mount();
+    click(button(first.label));
+    draw('too-short');
+    expect(button(first.label).getAttribute('aria-pressed')).toBe('true');
+    click(button('Star'));
+    expectNoRound();
+    const second = GUESS_RANGES[1];
+    click(button(second.label));
+    expect(button(second.label).getAttribute('aria-pressed')).toBe('true');
+    expect(reply().textContent).toContain(`Your guess: ${second.label}`);
+    unmount();
+  });
+});
+
 describe('Fourier exhibit: share link', () => {
   afterEach(() => {
     location.hash = '';
@@ -500,6 +577,33 @@ describe('Fourier exhibit: share link', () => {
     expect(button('Copy link')).toBeTruthy();
     unmount();
     vi.useRealTimers();
+  });
+
+  it('copies the address without its query string (criteria 23, 24)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    history.replaceState(null, '', '/?ref=abc');
+    try {
+      mount();
+      await act(async () => click(button('Copy link')));
+      expect(writeText.mock.calls[0][0]).toMatch(
+        new RegExp(`^${location.origin}/#fourier=v1\\.[A-Za-z0-9_-]+$`),
+      );
+      expect(writeText.mock.calls[0][0]).not.toContain('?');
+      unmount();
+
+      vi.stubGlobal('navigator', {
+        clipboard: { writeText: vi.fn().mockRejectedValue(new Error('blocked')) },
+      });
+      mount();
+      await act(async () => click(button('Copy link')));
+      const field = container.querySelector('input[aria-label="Link to copy by hand"]') as HTMLInputElement;
+      expect(field.value).toMatch(new RegExp(`^${location.origin}/#fourier=v1\\.`));
+      expect(field.value).not.toContain('?');
+      unmount();
+    } finally {
+      history.replaceState(null, '', '/');
+    }
   });
 
   it('shows "Couldn\'t copy" and a selected field with the link when the clipboard is blocked (criterion 2)', async () => {
