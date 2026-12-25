@@ -115,6 +115,47 @@ describe('Preset shapes', () => {
       }
     }
   });
+
+  it('uses y-upward math coordinates for presets and preserves orientation through share links', () => {
+    // Star: single highest point at the top (largest y at x close to 0)
+    const starByYDesc = [...STAR_POINTS].sort((a, b) => b.y - a.y);
+    expect(starByYDesc[0].y).toBeGreaterThan(starByYDesc[1].y);
+    expect(starByYDesc[0].x).toBeCloseTo(0, 12);
+
+    // Heart: lowest point at the bottom tip (smallest y at x close to 0)
+    const heartByYAsc = [...HEART_POINTS].sort((a, b) => a.y - b.y);
+    expect(heartByYAsc[0].x).toBeCloseTo(0, 12);
+    expect(heartByYAsc[0].y).toBeLessThan(0);
+
+    // Pi: horizontal bar is above its two legs
+    const piLeftmost = PI_POINTS.reduce((a, b) => (b.x < a.x ? b : a));
+    const piRightmost = PI_POINTS.reduce((a, b) => (b.x > a.x ? b : a));
+    const piCenterBridge = PI_POINTS.filter((p) => Math.abs(p.x) <= 0.3);
+    const piLowestY = Math.min(...PI_POINTS.map((p) => p.y));
+    const piBottomLegs = PI_POINTS.filter((p) => p.y < 0);
+
+    expect(piCenterBridge.length).toBeGreaterThan(0);
+    expect(piLeftmost.y).toBeGreaterThan(0);
+    expect(piRightmost.y).toBeGreaterThan(0);
+    for (const p of piCenterBridge) {
+      expect(p.y).toBeGreaterThan(0);
+    }
+    expect(piLowestY).toBeLessThan(0);
+    expect(piBottomLegs.every((p) => Math.abs(p.x) > 0.3)).toBe(true);
+
+    // Share links keep the same y-upward orientation
+    const decodedStar = decodeShareState(encodeShareState(STAR_POINTS));
+    expect(decodedStar).not.toBeNull();
+    const decodedStarHighest = decodedStar!.reduce((a, b) => (b.y > a.y ? b : a));
+    expect(decodedStarHighest.y).toBeGreaterThan(0.9);
+    expect(Math.abs(decodedStarHighest.x)).toBeLessThan(0.05);
+
+    const decodedHeart = decodeShareState(encodeShareState(HEART_POINTS));
+    expect(decodedHeart).not.toBeNull();
+    const decodedHeartLowest = decodedHeart!.reduce((a, b) => (b.y < a.y ? b : a));
+    expect(decodedHeartLowest.y).toBeLessThan(-0.9);
+    expect(Math.abs(decodedHeartLowest.x)).toBeLessThan(0.05);
+  });
 });
 
 describe('centerAndScale, resample, and prepareShape', () => {

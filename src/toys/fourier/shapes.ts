@@ -1,3 +1,8 @@
+/**
+ * A 2D point in math coordinates: x increases to the right and y increases upward.
+ * The engine flips y when drawing to the canvas and converts pointer positions
+ * back before they reach these functions. Share links store y upward too.
+ */
 export interface Point {
   readonly x: number;
   readonly y: number;
