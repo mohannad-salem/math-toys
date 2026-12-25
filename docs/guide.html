@@ -52,55 +52,140 @@ a { color:var(--accent); } :focus-visible { outline:3px solid #2b50d8; outline-o
   <header style="display:grid;gap:1rem">
     <span class="eyebrow">Math Toys · 101 guide</span>
     <h1>How Math Toys works</h1>
-    <p class="lede">Math Toys is one web page of five interactive math "exhibits": you guess what will happen, then play and see why. It's Mohannad's portfolio piece for internships and new-grad jobs, built like a real web app: tested, accessible and fast.</p>
-    <div class="swatches" aria-label="The five toys and their colours">
-      <span><i style="background:#e4442a"></i>01 Fourier</span>
-      <span><i style="background:#2b50d8"></i>02 Matrix</span>
-      <span><i style="background:#e0a100"></i>03 Taylor</span>
-      <span><i style="background:#00897b"></i>04 Mandelbrot</span>
-      <span><i style="background:#e2557b"></i>05 Galton</span>
+    <p class="lede">Math Toys is one web page of interactive math "exhibits": you guess what will happen, then play and see why. Five are planned. The page and the first one, Fourier epicycles, are built. It's Mohannad's portfolio piece for internships and new-grad jobs, built like a real web app: tested, accessible and fast.</p>
+    <div class="swatches" role="group" aria-label="The five toys, their colours, and which are built">
+      <span><i style="background:#e4442a"></i>01 Fourier (built)</span>
+      <span><i style="background:#2b50d8"></i>02 Matrix (planned)</span>
+      <span><i style="background:#e0a100"></i>03 Taylor (planned)</span>
+      <span><i style="background:#00897b"></i>04 Mandelbrot (planned)</span>
+      <span><i style="background:#e2557b"></i>05 Galton (planned)</span>
     </div>
   </header>
 
   <section><span class="eyebrow">The pieces</span><h2>What it's made of</h2>
     <div class="grid">
-      <div class="card"><h3>Page frame</h3><span class="where">src/page/</span><p>The header, toy list, intro, ad slot and footer, written in React.</p></div>
-      <div class="card"><h3>The toys</h3><span class="where">src/toys/&lt;toy&gt;/</span><p>One folder per toy. Each is loaded only when needed, so the first download stays under 150 KB.</p></div>
-      <div class="card"><h3>Math layer</h3><span class="where">src/toys/&lt;toy&gt;/math.ts</span><p>Pure functions: numbers in, numbers out, no screen. Every one has unit tests.</p></div>
-      <div class="card"><h3>Engine</h3><span class="where">src/toys/&lt;toy&gt;/engine.ts</span><p>A plain TypeScript class that owns the canvas and draws each frame. It never uses React.</p></div>
-      <div class="card"><h3>Toy controls</h3><span class="where">src/toys/&lt;toy&gt;/&lt;Toy&gt;.tsx</span><p>The React buttons and sliders. They tell the engine what changed, and never redraw per frame.</p></div>
-      <div class="card"><h3>Shared code</h3><span class="where">src/shared/</span><p>The engine lifecycle every toy uses, shared buttons and drawers, and the design colours.</p></div>
-      <div class="card"><h3>Share links</h3><span class="where">reader and writer in math.ts</span><p>Fourier drawings and Mandelbrot zooms fit into the page address after the <code>#</code>. No server needed.</p></div>
-      <div class="card"><h3>Hosting</h3><span class="where">Cloudflare Workers, static assets</span><p>Serves the built files worldwide for free. Deployed from our own CI with a token limited to this site.</p></div>
-      <div class="card"><h3>Checks</h3><span class="where">GitHub Actions: CI</span><p>Unit tests, type check, lint, and browser tests with axe accessibility checks on every pull request.</p></div>
+      <div class="card"><h3>Page frame</h3><span class="where">src/App.tsx, src/page/</span><p>The header, the list of toys, the intro and the footer, written in React. It lists only toys that are built, so today it shows one.</p></div>
+      <div class="card"><h3>Toy loader</h3><span class="where">src/page/useToyLoader.ts</span><p>Fetches a toy's code as its own file, and shows a loading or failed message meanwhile.</p></div>
+      <div class="card"><h3>Fourier: math</h3><span class="where">src/toys/fourier/math.ts, shapes.ts</span><p>Pure functions: values in, values out, no screen. The shapes, the circles, the guess and the share link are all worked out here.</p></div>
+      <div class="card"><h3>Fourier: engine</h3><span class="where">src/toys/fourier/engine.ts</span><p>A plain TypeScript class that owns the canvas and draws each frame. It never uses React.</p></div>
+      <div class="card"><h3>Fourier: controls</h3><span class="where">src/toys/fourier/Fourier.tsx, Predict.tsx</span><p>The React buttons, slider, guess and notes. They tell the engine what changed, and never draw on the canvas.</p></div>
+      <div class="card"><h3>Shared code</h3><span class="where">src/shared/</span><p>For every toy to use: the start, pause and clean-up rules for engines, the buttons and drawers, and the design colours.</p></div>
+      <div class="card"><h3>Checks</h3><span class="where">GitHub Actions: CI</span><p>Lint, type check, unit tests, a size limit, and browser tests with axe accessibility checks on every pull request.</p></div>
+      <div class="card"><h3>Hosting (planned)</h3><span class="where">Cloudflare Workers, static assets</span><p>The site is not online yet. The plan: Cloudflare serves the built files, deployed from our own CI with a token limited to this site.</p></div>
     </div>
   </section>
 
   <section><span class="eyebrow">Using it</span><h2>How to use it</h2>
+    <p>For now, run it on your own computer (see "Run it yourself" below). Then:</p>
     <ol class="steps">
-      <li>Open the page and pick a toy from the list, or just scroll.</li>
-      <li>Answer the "Predict" question first: make a guess.</li>
-      <li>Play: drag, draw, zoom or press Play, and see if you were right.</li>
-      <li>Read the short explanation under the toy. Open "Go deeper" for more math.</li>
-      <li>Open "CS under the hood" to see how it's built and how fast it runs, live.</li>
-      <li>On Fourier or Mandelbrot, press "Copy link" to share exactly what you made.</li>
+      <li>Watch the circles draw a rough π. It starts with 4 circles.</li>
+      <li>Answer the "Predict" question: how many circles does a clear π take? Pick a range. The slider goes back to 1.</li>
+      <li>Drag the slider up until the π looks clear. The page then tells you if your guess was right.</li>
+      <li>Try Star or Heart, or press "Draw your own" and draw one loop on the stage.</li>
+      <li>Press "Copy link" to share your shape.</li>
+      <li>Read "What's going on". Open "Go deeper" for the math, and "CS under the hood" for live speed numbers.</li>
     </ol>
   </section>
 
-  <section><span class="eyebrow">Under the hood</span><h2>How it works</h2>
-    <p>Cloudflare serves the built files, with no server code. The browser loads the page frame first, then each toy's code only when you reach it. Inside a toy, the React controls tell the engine what changed. The engine asks the math layer for numbers and draws them on the canvas, up to 60 times a second. A few times a second, the engine sends its stats (frame time, frame rate) back to the "CS under the hood" drawer. A share link is read by the toy's own math functions, and a broken link simply opens the default view.</p>
+  <section><span class="eyebrow">Under the hood</span><h2>How it fits together</h2>
+    <p>The site is a set of plain files: HTML, CSS, JavaScript and fonts. There is no server code and no database, and the page asks no other site for anything. The sections after this one follow the diagram from top to bottom.</p>
     <!-- Top-down Mermaid flowchart of the main pieces and how they talk. Keep labels short; no "<" or HTML tags inside it. Keep class="diagram": the page draws it itself. -->
     <div class="panel"><pre class="diagram">
 flowchart TD
-  V["Visitor's browser"] --> CF["Cloudflare Workers: static files"]
-  CF --> P["Page frame, React"]
-  P --> T["Toy code, loaded when needed"]
-  T --> UI["Toy controls, React"]
-  UI -->|"settings"| E["Engine: canvas and loop"]
-  E --> M["Math: pure functions"]
-  E -->|"stats, 4 times a second"| CS["CS under the hood drawer"]
-  L["Share link after the #"] --> M
+  V["Browser opens the page"] --> P["Page frame, React"]
+  P --> T["Fourier code, a separate file"]
+  T --> UI["Fourier.tsx: controls, React"]
+  L["Share link after the #"] --> UI
+  UI -->|"shape, circles, play, pause"| E["engine.ts: canvas and loop"]
+  UI -->|"read and write links"| M["math.ts: pure functions"]
+  E -->|"circles, tip, gap"| M
+  E -->|"stats, 4 times a second at most"| CS["CS under the hood drawer"]
 </pre></div>
+  </section>
+
+  <section><span class="eyebrow">Step 1</span><h2>How the page loads a toy</h2>
+    <ol class="steps">
+      <li>The browser opens <code>index.html</code>. It is almost empty: one <code>&lt;div id="root"&gt;</code> and a tiny script that sets light or dark before anything is drawn, so the page never flashes the wrong theme.</li>
+      <li><code>src/main.tsx</code> loads the styles and fonts and starts React. React draws the page frame.</li>
+      <li>As soon as the frame is up, <code>FourierSection.tsx</code> runs <code>import('../toys/fourier/Fourier')</code>. A normal <code>import</code> at the top of a file joins the first download. This one, written like a function call, tells Vite to put the toy in its own file and fetch it later.</li>
+      <li>Until the file arrives, the stage says "Loading the exhibit…". If it can't arrive, the stage says so and shows a "Try again" button.</li>
+    </ol>
+    <p>Why bother? The visitor sees a real page without waiting for the equation library and the engine. A script in CI adds up the JavaScript and CSS of that first download, compressed, and fails the build if it reaches 150 KB.</p>
+  </section>
+
+  <section><span class="eyebrow">Step 2</span><h2>The three layers of a toy</h2>
+    <p>Every toy is split into three layers, and each layer has one job. The planned toys will follow the same split.</p>
+    <div class="panel"><table><thead><tr><th>Layer</th><th>Its job</th><th>It never</th></tr></thead>
+      <tbody>
+        <tr><td>Controls<br><code>Fourier.tsx</code></td><td>Shows the buttons, slider and text. Remembers slow things: the circle count, the chosen shape, playing or paused.</td><td>Draws on the canvas, or keeps values that change every frame.</td></tr>
+        <tr><td>Engine<br><code>engine.ts</code></td><td>Owns the canvas and the animation. Remembers fast things: where the circles are right now.</td><td>Uses React.</td></tr>
+        <tr><td>Math<br><code>math.ts</code></td><td>Answers questions: which circles make this shape? Where is the tip now?</td><td>Touches the page, the canvas or the browser.</td></tr>
+      </tbody></table></div>
+    <p>Follow one slider move to 20. The slider calls <code>changeCircles(20)</code> in <code>Fourier.tsx</code>, which updates the label and calls <code>engine.setCircles(20)</code>. The engine clears the old curve and, on the next frame, asks <code>evaluateEpicycles</code> in <code>math.ts</code> where the 20 circles are. Then it draws them.</p>
+    <p>Why split it? React is good at buttons, but sending 60 pictures a second through it would be wasted work. And math that never touches the screen can be tested with plain numbers.</p>
+  </section>
+
+  <section><span class="eyebrow">Step 3</span><h2>How a shape becomes circles</h2>
+    <p>First, <code>prepareShape</code> tidies any shape: it centres it, scales it to fit between −1 and 1, and walks along the outline placing 256 points at equal distances.</p>
+    <p>Then comes the DFT (discrete Fourier transform). It asks one question 256 times: "how much of <em>this</em> spin is in the drawing?" For each spin speed it visits all 256 points, turns each one back by that spin, and takes the average. The answer is one circle: how big it is, and at what angle it starts. Speeds can be 0, 1, 2 and so on turns per loop, in either direction.</p>
+    <p>The circles are sorted biggest first. That is why the slider works so well: the first few circles carry the rough shape, and the later, smaller ones add the corners. With all 256, the tip passes through every one of the 256 points. A unit test checks this to nine decimal places.</p>
+    <h3>Why not the famous fast version?</h3>
+    <p>The plain DFT takes 256 × 256 = 65,536 small steps. The FFT (fast Fourier transform) gets the same answer in a few thousand. But the DFT runs once per shape, not once per frame, and it finishes in a few milliseconds. Nobody can feel the difference, and the plain code is two short loops you can read in one go. Fast code is worth its extra complexity only where the time matters.</p>
+  </section>
+
+  <section><span class="eyebrow">Step 4</span><h2>How the engine draws, and when it stops</h2>
+    <p>The browser calls the engine just before it repaints the screen, often 60 times a second. This is <code>requestAnimationFrame</code>. On each call the engine:</p>
+    <ol class="steps">
+      <li>Looks at how much time has passed, and moves that far along a 9-second loop. It counts time, not frames, so the speed is the same on every screen.</li>
+      <li>Wipes the canvas and draws the dashed target shape, the circles, the arms joining them, the curve so far, and a dot at the tip.</li>
+      <li>Asks the browser for the next frame.</li>
+    </ol>
+    <p>The clever part is what it does not do. The engine stops asking for frames when nobody is watching:</p>
+    <div class="panel"><table><thead><tr><th>When</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td>You press Pause</td><td>It draws one last picture, with the whole curve, then stops. Later changes, such as a slider move, ask for one new picture each.</td></tr>
+        <tr><td>The canvas is scrolled off screen, or the tab is hidden</td><td>It stops, and carries on from the same place when you come back.</td></tr>
+        <tr><td>The device asks for reduced motion</td><td>It starts paused, with the finished curve on show. Play still works.</td></tr>
+        <tr><td>The toy is removed from the page</td><td>It cancels everything: frames, timers and listeners. A test checks that nothing is left running.</td></tr>
+      </tbody></table></div>
+    <p>These rules live once, in <code>src/shared/engine/lifecycle.ts</code>, ready for the next toys. The engine also sends its numbers to the "CS under the hood" drawer at most 4 times a second, because nobody can read 60 updates a second.</p>
+  </section>
+
+  <section><span class="eyebrow">A real bug</span><h2>The curve that finished too early</h2>
+    <p>The first engine wiped the curve at the start of every loop. Mohannad decided the finished curve must stay, with the circles still running along it (decision D-022). Otherwise the π vanishes just when you're looking for it. So the engine needed to know: has the first loop ended?</p>
+    <p>The first try had a hidden mistake. The curve is traced in 512 steps over 9 seconds, so one step lasts about 17.6 milliseconds. On a 60 Hz screen, a frame lasts about 16.7. The frame is <strong>shorter</strong> than the step, so two frames in a row sometimes land in the same step. The code saw "same step again" and took it for "a new loop has started". It thought the curve was finished when it had barely begun.</p>
+    <p>The reviewer caught it in pull request #24, before it was merged. The fix asks the right question: did the time really pass the end of the loop? In the engine that is the line <code>if (advanced &gt;= 1)</code>.</p>
+    <p>The lesson: a test with big, tidy time steps can't see this bug. The engine tests now also run at 30, 60 and 144 frames a second.</p>
+  </section>
+
+  <section><span class="eyebrow">The guess</span><h2>How the page knows the answer is 14</h2>
+    <p>"Clear" sounds like an opinion, so the code turns it into a number. <code>measureGap</code> compares the curve from the first k circles with the real π at 256 moments, and takes the average distance between them, as a share of the π's size.</p>
+    <p>Then <code>findClearAt</code> tries 1 circle, 2 circles, 3 circles and so on, and stops at the first count whose gap is under 2.5%. For our π that is <strong>14</strong>. So "9–25" is the right range, and "1–8" and "26–256" are not.</p>
+    <p>The 2.5% line (<code>CLEAR_THRESHOLD</code> in <code>math.ts</code>) is a choice made by people, not a law of math. Move it and the answer can move too. A unit test pins the 14 and checks that exactly one range holds it, so nobody can change one without noticing the other.</p>
+    <p>The question is about the π, so loading another shape ends the round (decision D-024). Before that rule, moving the slider on a star could say "The π became clear".</p>
+  </section>
+
+  <section><span class="eyebrow">Sharing</span><h2>How a drawing fits in a link</h2>
+    <ol class="steps">
+      <li><strong>You draw.</strong> The engine records where the pointer goes. A drawing with fewer than 20 points, or smaller than a tenth of the stage, is refused with a hint to draw bigger.</li>
+      <li><strong>Fewer points.</strong> When you press "Copy link", the shape is cut down to 128 points, evenly spaced.</li>
+      <li><strong>Rounding.</strong> Each point has an x and a y. Each is rounded to one of 256 steps, which fits in exactly one byte. So the drawing is 128 × 2 = 256 bytes.</li>
+      <li><strong>Letters.</strong> A web address can't hold raw bytes, so they are written as 342 safe characters: letters, digits, <code>-</code> and <code>_</code>. This is called base64url.</li>
+      <li><strong>The link.</strong> The page address gets <code>#fourier=v1.</code> and those characters on the end. Browsers never send the part after <code>#</code> to a server, so your drawing travels only inside the link.</li>
+    </ol>
+    <p>Opening a link runs the steps backwards, but carefully, because anyone can edit a link. It is refused if it is longer than 2,000 characters, has a strange character or an unknown version, or holds fewer than 16 or more than 128 points. A refused link shows the normal π. It never crashes the page. The <code>v1</code> is there so that a future format can be <code>v2</code> while old links still work.</p>
+  </section>
+
+  <section><span class="eyebrow">Checking it</span><h2>How the work is tested</h2>
+    <div class="panel"><table><thead><tr><th>Kind of test</th><th>What it proves</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>Math tests</td><td>Known shapes give the right points, circles, gap and link. Broken links are refused.</td><td><code>math.test.ts</code></td></tr>
+        <tr><td>Engine tests</td><td>The right things are drawn at the right time. They use a pretend browser whose clock the test moves by hand, so 9 seconds pass in an instant.</td><td><code>engine.test.ts</code>, <code>lifecycle.test.ts</code></td></tr>
+        <tr><td>Control tests</td><td>Buttons, slider, guess and link behave, without opening a browser.</td><td><code>Fourier.test.tsx</code></td></tr>
+        <tr><td>Browser tests</td><td>The built site works in a real Chromium browser, in light and dark, down to 320 pixels wide, even when the toy's file is blocked. axe looks for accessibility errors.</td><td><code>e2e/</code></td></tr>
+        <tr><td>Size check</td><td>The first download stays under 150 KB.</td><td><code>scripts/check-budget.ts</code></td></tr>
+      </tbody></table></div>
+    <p>CI (GitHub's computers) runs all of these on every pull request, after lint and the type check. Two checks stay by hand, before each deploy: the Lighthouse scores, and a smooth 60 frames a second with the processor slowed down 4 times.</p>
   </section>
 
   <section><span class="eyebrow">Try it</span><h2>Run it yourself</h2>
@@ -108,21 +193,27 @@ flowchart TD
       <tbody>
         <tr><td><code>npm ci</code></td><td>Installs the exact library versions in <code>package-lock.json</code>. Needs Node 26 (see <code>.nvmrc</code>).</td></tr>
         <tr><td><code>npm run dev</code></td><td>Starts the local site. Open the address it prints; changes show up as you save.</td></tr>
-        <tr><td><code>npm test</code></td><td>Runs the math unit tests once. You should see every test pass.</td></tr>
-        <tr><td><code>npm run test:e2e</code></td><td>Opens the page in a real browser and runs the axe accessibility checks. Run <code>npx playwright install --with-deps chromium</code> once first.</td></tr>
-        <tr><td><code>npm run typecheck</code></td><td>Checks the TypeScript types without building. No output means no problems.</td></tr>
+        <tr><td><code>npm test</code></td><td>Runs every unit test once: math, engine, controls and page. You should see them all pass.</td></tr>
+        <tr><td><code>npm run typecheck</code></td><td>Checks the TypeScript types without building. No errors listed means no problems.</td></tr>
         <tr><td><code>npm run lint</code></td><td>Flags risky or messy code with ESLint.</td></tr>
-        <tr><td><code>npm run build</code></td><td>Builds the production files into <code>dist/</code>, ready to deploy.</td></tr>
+        <tr><td><code>npm run build</code></td><td>Builds the finished files into <code>dist/</code>.</td></tr>
+        <tr><td><code>npm run check:budget</code></td><td>Adds up the first download in <code>dist/</code> and fails if it reaches 150 KB. Build first.</td></tr>
+        <tr><td><code>npm run test:e2e</code></td><td>Opens the built site in a real browser and runs the axe accessibility checks. Build first, and run <code>npx playwright install --with-deps chromium</code> once.</td></tr>
       </tbody></table></div>
   </section>
 
   <section><span class="eyebrow">Find your way</span><h2>Where things live</h2>
     <div class="panel"><table><thead><tr><th>Folder</th><th>What's in it</th></tr></thead>
       <tbody>
-        <tr><td><code>src/page/</code></td><td>The page frame: header, toy list, intro, ad slot, footer.</td></tr>
-        <tr><td><code>src/toys/</code></td><td>One folder per toy, each with <code>math.ts</code>, <code>engine.ts</code> and the React component.</td></tr>
-        <tr><td><code>src/shared/</code></td><td>The shared engine lifecycle, shared React pieces, and the design colours.</td></tr>
-        <tr><td><code>docs/</code></td><td>The brief, architecture, data model, design, feature docs and decisions log.</td></tr>
+        <tr><td><code>index.html</code>, <code>src/main.tsx</code></td><td>Where the page starts: the theme script, then the fonts, styles and React.</td></tr>
+        <tr><td><code>src/page/</code></td><td>The page frame: header, intro, footer, theme switch, the Fourier section and the toy loader.</td></tr>
+        <tr><td><code>src/toys/fourier/</code></td><td>The one toy so far: <code>math.ts</code>, <code>shapes.ts</code>, <code>engine.ts</code>, <code>Fourier.tsx</code> and <code>Predict.tsx</code>. Each new toy gets its own folder.</td></tr>
+        <tr><td><code>src/shared/</code></td><td><code>engine/</code> (the start, pause and clean-up rules), <code>ui/</code> (button, chip, slider, folded sections) and <code>styles/</code> (the design colours).</td></tr>
+        <tr><td><code>*.test.ts</code>, <code>*.test.tsx</code></td><td>Unit tests, next to the file they test.</td></tr>
+        <tr><td><code>e2e/</code></td><td>Browser tests: one file for the page frame, one for Fourier.</td></tr>
+        <tr><td><code>scripts/</code></td><td>The first-download size check.</td></tr>
+        <tr><td><code>.github/workflows/ci.yml</code></td><td>The list of checks CI runs.</td></tr>
+        <tr><td><code>docs/</code></td><td>The brief, architecture, data model, design, feature docs and decisions log. Older decisions, with their reasons, are in <code>docs/decisions-archive/</code>.</td></tr>
         <tr><td><code>docs/mockups/</code></td><td>The chosen look (<code>direction-3-museum-exhibit.html</code>) and the rejected ideas.</td></tr>
       </tbody></table></div>
   </section>
@@ -133,11 +224,22 @@ flowchart TD
       <tr><td><strong>Engine</strong></td><td>In this project: the class that owns one toy's canvas and draws each frame.</td></tr>
       <tr><td><strong>Pure function</strong></td><td>A function that only turns inputs into outputs, with no side effects, so it's easy to test.</td></tr>
       <tr><td><strong>Frame budget</strong></td><td>At 60 frames a second, each frame must be drawn in under 16.7 milliseconds.</td></tr>
+      <tr><td><strong>requestAnimationFrame</strong></td><td>The browser feature that says "call me just before you next paint the screen". It makes smooth animation.</td></tr>
+      <tr><td><strong>Hz</strong></td><td>Times per second. A 60 Hz screen repaints 60 times a second.</td></tr>
       <tr><td><strong>DFT</strong></td><td>Discrete Fourier transform: turns a list of points into a set of spinning circles.</td></tr>
+      <tr><td><strong>FFT</strong></td><td>Fast Fourier transform: the same answer as the DFT in far fewer steps, with trickier code.</td></tr>
       <tr><td><strong>Epicycle</strong></td><td>A circle whose centre rides on another circle.</td></tr>
-      <tr><td><strong>WebGL shader</strong></td><td>A small program that runs on the graphics card and colours every pixel at once. Used for the Mandelbrot.</td></tr>
-      <tr><td><strong>float32 / float64</strong></td><td>Numbers with about 7 or about 16 digits of precision. Deep zooms need more digits, or the picture turns blocky.</td></tr>
-      <tr><td><strong>Loaded when needed</strong></td><td>Each toy's code downloads only when you reach it ("lazy loading"), keeping the first load small.</td></tr>
+      <tr><td><strong>Complex number</strong></td><td>One number that holds two parts, written x + iy. Here it holds a point: across and up. Multiplying by the right one turns the point around the centre.</td></tr>
+      <tr><td><strong>O(k), O(N²)</strong></td><td>How work grows. O(k): twice the circles, twice the work. O(N²): twice the points, four times the work.</td></tr>
+      <tr><td><strong>Resample</strong></td><td>Replace a shape's points with a chosen number of evenly spaced ones.</td></tr>
+      <tr><td><strong>Threshold</strong></td><td>The line a number must cross to count, such as a gap under 2.5% counting as "clear".</td></tr>
+      <tr><td><strong>Byte</strong></td><td>The smallest box computers store data in. It holds a whole number from 0 to 255.</td></tr>
+      <tr><td><strong>base64url</strong></td><td>A way to write bytes using only characters that are safe in a web address.</td></tr>
+      <tr><td><strong>Separate file ("lazy loading")</strong></td><td>A toy's code downloads after the page frame, not with it, which keeps the first download small.</td></tr>
+      <tr><td><strong>Unit test / browser test</strong></td><td>A unit test checks one small piece of code. A browser test uses the whole page like a visitor.</td></tr>
+      <tr><td><strong>CI</strong></td><td>Continuous integration: GitHub's computers run every check each time the code changes.</td></tr>
+      <tr><td><strong>WebGL shader</strong></td><td>A small program that runs on the graphics card and colours every pixel at once. Planned for the Mandelbrot; nothing uses one yet.</td></tr>
+      <tr><td><strong>float32 / float64</strong></td><td>Numbers with about 7 or about 16 digits of precision. Fourier uses float64. The planned Mandelbrot will switch between them, because deep zooms need more digits.</td></tr>
       <tr><td><strong>Reduced motion</strong></td><td>A device setting for people who get dizzy from animation. Toys then start paused.</td></tr>
       <tr><td><strong>MathML</strong></td><td>A way to write equations in a page so screen readers can read them aloud.</td></tr>
       <tr><td><strong>axe</strong></td><td>A tool that scans a page for accessibility errors.</td></tr>
@@ -149,26 +251,31 @@ flowchart TD
   <section><span class="eyebrow">Progress</span><h2>What's done and what's next</h2>
     <div class="panel"><table><thead><tr><th>Milestone</th><th>What it adds</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>1. Page frame + Fourier</td><td>The page itself, and the first toy: spinning circles that draw any shape, including yours.</td><td><span class="status next">next</span></td></tr>
-        <tr><td>2. Matrix + Taylor</td><td>A grid that bends with a matrix, and polynomials that hug a curve.</td><td><span class="status next">later</span></td></tr>
+        <tr><td>1. Page frame + Fourier</td><td>The page itself, and the first toy: spinning circles that draw any shape, including yours. With a checked guess, share links, and light and dark themes.</td><td><span class="status">built, not online</span></td></tr>
+        <tr><td>2. Matrix + Taylor</td><td>A grid that bends with a matrix, and polynomials that hug a curve.</td><td><span class="status next">next</span></td></tr>
         <tr><td>3. Mandelbrot + Julia</td><td>A deep-zoom fractal on the graphics card, with the float32 / float64 switch.</td><td><span class="status next">later</span></td></tr>
         <tr><td>4. Galton board</td><td>Balls bouncing through pins into a bell curve.</td><td><span class="status next">later</span></td></tr>
       </tbody></table></div>
   </section>
 
   <section><span class="eyebrow">Troubleshooting</span><h2>When something breaks</h2>
-    <input id="faq-filter" type="search" placeholder="Filter, e.g. install, link" autocomplete="off" aria-label="Filter troubleshooting">
+    <input id="faq-filter" type="search" placeholder="Filter, e.g. build, link" autocomplete="off" aria-label="Filter troubleshooting">
     <div id="faq" style="display:grid;gap:.5rem">
       <details><summary><code>npm ci</code> says the lock file is out of sync</summary><div><p>Someone changed <code>package.json</code> without updating <code>package-lock.json</code>. Run <code>npm install</code> locally, then commit both files together.</p></div></details>
-      <details><summary>Install or build fails with a Node version error</summary><div><p>The project needs Node 26. If you use nvm, run <code>nvm use</code> in the project folder; it reads <code>.nvmrc</code>.</p></div></details>
-      <details><summary>Browser tests fail with "browser not found"</summary><div><p>Playwright's browser isn't installed yet. Run <code>npx playwright install --with-deps chromium</code> once.</p></div></details>
-      <details><summary>A share link opens the default view instead of the drawing</summary><div><p>That's on purpose: the link was cut off, edited, too big, or from an unknown version. The toy refuses it safely instead of crashing. Copy the link again from the toy.</p></div></details>
-      <details><summary>A toy stops moving when I scroll away</summary><div><p>On purpose too: engines pause when their canvas is off screen or the tab is hidden, to save battery. They resume when you come back.</p></div></details>
-      <details><summary>Toys start paused on my device</summary><div><p>Your device asks for reduced motion, so toys start paused and show the finished result. Press Play to start them.</p></div></details>
+      <details><summary>Install warns about the Node version, or a script won't run</summary><div><p>The project needs Node 26. Check yours with <code>node --version</code>. The version is written in <code>.nvmrc</code>.</p></div></details>
+      <details><summary>Browser tests fail because the browser is missing</summary><div><p>Playwright's browser isn't installed yet. Run <code>npx playwright install --with-deps chromium</code> once.</p></div></details>
+      <details><summary>Browser tests or the size check don't see my change</summary><div><p>Both use the built files in <code>dist/</code>, not your source code. Run <code>npm run build</code>, then try again.</p></div></details>
+      <details><summary>The stage says "This exhibit didn't load"</summary><div><p>The page frame arrived but the toy's own file didn't, usually because the connection dropped. Check it, then press "Try again".</p></div></details>
+      <details><summary>A drawing is refused with "Too short to trace"</summary><div><p>It had fewer than 20 recorded points, or was smaller than a tenth of the stage. Drawing mode is still on, so draw a bigger loop.</p></div></details>
+      <details><summary>"Copy link" says "Couldn't copy"</summary><div><p>The browser blocked the clipboard. The link is shown in a box and already selected, so copy it by hand.</p></div></details>
+      <details><summary>A share link opens the π instead of the drawing</summary><div><p>That's on purpose: the link was cut off, edited, too big, or from an unknown version. The toy refuses it safely instead of crashing. Copy the link again from the toy.</p></div></details>
+      <details><summary>My guess disappeared</summary><div><p>You loaded another shape. The question is about the π, so a star, a heart, a new drawing or a share link ends the round. Pick a range to start again.</p></div></details>
+      <details><summary>The toy stops moving when I scroll away</summary><div><p>On purpose too: the engine pauses when its canvas is off screen or the tab is hidden, to save battery. It carries on when you come back.</p></div></details>
+      <details><summary>The toy starts paused on my device</summary><div><p>Your device asks for reduced motion, so the toy starts paused and shows the finished curve. Press Play to start it.</p></div></details>
     </div>
   </section>
 
-  <footer>Math Toys · updated 2026-12-12, after the project design session · source: <code>docs/guide.html</code></footer>
+  <footer>Math Toys · updated 2026-12-25, at the close of milestone 1 (page frame + Fourier) · source: <code>docs/guide.html</code></footer>
 </div>
 
 <script>
