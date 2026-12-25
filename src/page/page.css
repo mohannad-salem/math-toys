@@ -27,7 +27,11 @@
   display: flex;
   gap: var(--space-1);
   order: 3;
-  width: 100%;
+  /* overflow-x also clips vertically, so the padding leaves room for the 3 px focus ring plus its
+     3 px offset; the negative margin keeps the layout where it was. */
+  width: calc(100% + 12px);
+  padding: 6px;
+  margin: -6px;
   overflow-x: auto;
 }
 

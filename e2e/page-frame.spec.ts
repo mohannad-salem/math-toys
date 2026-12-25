@@ -86,6 +86,50 @@ test.describe('page content', () => {
   });
 });
 
+for (const [colorScheme, ring] of [
+  ['light', 'rgb(43, 80, 216)'],
+  ['dark', 'rgb(117, 144, 255)'],
+] as const) {
+  test.describe(`focus ring, ${colorScheme} theme (criterion 1)`, () => {
+    test.use({ colorScheme });
+
+    for (const width of [320, 1280]) {
+      test(`is 3 px, offset 3 px, in Matrix blue, and not clipped at ${width} px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/');
+        const header = page.getByRole('banner');
+        const controls = [
+          header.getByRole('link', { name: 'Math Toys' }),
+          header.getByRole('link', { name: '01 Fourier' }),
+          header.getByRole('button'),
+        ];
+        await page.keyboard.press('Tab');
+        for (const control of controls) {
+          await expect(control).toBeFocused();
+          await expect(control).toHaveCSS('outline-width', '3px');
+          await expect(control).toHaveCSS('outline-offset', '3px');
+          await expect(control).toHaveCSS('outline-style', 'solid');
+          await expect(control).toHaveCSS('outline-color', ring);
+          await page.keyboard.press('Tab');
+        }
+
+        // The nav scrolls sideways, which clips; the ring (3 px + 3 px offset) must still fit.
+        const link = await controls[1].boundingBox();
+        const nav = await page.locator('.toc').boundingBox();
+        expect(link && nav).toBeTruthy();
+        if (link && nav) {
+          expect(link.x - nav.x).toBeGreaterThanOrEqual(6);
+          expect(link.y - nav.y).toBeGreaterThanOrEqual(6);
+          expect(nav.x + nav.width - (link.x + link.width)).toBeGreaterThanOrEqual(6);
+          expect(nav.y + nav.height - (link.y + link.height)).toBeGreaterThanOrEqual(6);
+        }
+      });
+    }
+  });
+}
+
 test.describe('theme', () => {
   test.use({ colorScheme: 'dark' });
 
