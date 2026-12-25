@@ -336,3 +336,166 @@ describe('FourierEngine', () => {
   });
 
 });
+
+describe('FourierEngine drawing mode', () => {
+  function setupDrawing() {
+    const env = new FakeEnv();
+    const { canvas, calls, listeners, fire } = fakeCanvas();
+    const engine = new FourierEngine(canvas, { env });
+    engine.setShape(PI_POINTS);
+    engine.start();
+    const results: string[] = [];
+    let strokes = 0;
+    const begin = (): void =>
+      engine.startDrawing({ onStroke: () => (strokes += 1), onResult: (r) => results.push(r) });
+    /** Draws a circle of `radius` pixels around the stage centre, one pointer move per point. */
+    const circle = (radius: number, points = 40): void => {
+      fire('pointerdown', 200 + radius, 150);
+      for (let i = 1; i <= points; i += 1) {
+        const a = (i / points) * 2 * Math.PI;
+        fire('pointermove', 200 + radius * Math.cos(a), 150 + radius * Math.sin(a));
+      }
+    };
+    return { env, canvas, calls, listeners, fire, engine, results, begin, circle, strokes: () => strokes };
+  }
+
+  it('ignores the pointer outside drawing mode', () => {
+    const { fire, results, strokes, circle } = setupDrawing();
+    circle(80);
+    fire('pointerup', 280, 150);
+    expect(results).toEqual([]);
+    expect(strokes()).toBe(0);
+  });
+
+  it('takes the pointer from the page while drawing and gives it back afterwards', () => {
+    const { canvas, engine, begin } = setupDrawing();
+    begin();
+    expect(engine.drawing).toBe(true);
+    expect(canvas.style.touchAction).toBe('none');
+    engine.cancelDrawing();
+    expect(engine.drawing).toBe(false);
+    expect(canvas.style.touchAction).toBe('');
+  });
+
+  it('accepts a big loop on pointer up: new shape, playing, drawing mode over', () => {
+    const { env, canvas, fire, engine, results, begin, circle, strokes } = setupDrawing();
+    engine.pause();
+    begin();
+    circle(80);
+    expect(strokes()).toBe(1);
+    fire('pointerup', 280, 150);
+    expect(results).toEqual(['accepted']);
+    expect(engine.drawing).toBe(false);
+    expect(engine.playing).toBe(true);
+    expect(canvas.style.touchAction).toBe('');
+    env.step();
+  });
+
+  it('refuses a drawing with too few points and stays in drawing mode', () => {
+    const { fire, engine, results, begin, circle } = setupDrawing();
+    begin();
+    circle(80, 10);
+    fire('pointerup', 280, 150);
+    expect(results).toEqual(['too-short']);
+    expect(engine.drawing).toBe(true);
+    // A second try works.
+    circle(80, 40);
+    fire('pointerup', 280, 150);
+    expect(results).toEqual(['too-short', 'accepted']);
+  });
+
+  it('refuses a drawing smaller than 10% of the stage', () => {
+    const { fire, engine, results, begin, circle } = setupDrawing();
+    begin();
+    // The stage is 300 px high: 10% of the shorter side is 30 px. A circle 20 px wide is too small.
+    circle(10, 60);
+    fire('pointerup', 210, 150);
+    expect(results).toEqual(['too-short']);
+    expect(engine.drawing).toBe(true);
+  });
+
+  it('counts the pointer leaving the stage as lifting', () => {
+    const { fire, results, begin, circle } = setupDrawing();
+    begin();
+    circle(80);
+    fire('pointerleave', 410, 150);
+    expect(results).toEqual(['accepted']);
+    // A touch pointer stays captured outside the stage: a move beyond the edge also finishes.
+    begin();
+    circle(80);
+    fire('pointermove', 500, 150);
+    expect(results).toEqual(['accepted', 'accepted']);
+  });
+
+  it('shows the stroke while it is drawn, in the Fourier colour', () => {
+    const { env, calls, begin, fire } = setupDrawing();
+    begin();
+    env.step();
+    calls.length = 0;
+    fire('pointerdown', 100, 100);
+    fire('pointermove', 150, 120);
+    fire('pointermove', 200, 100);
+    env.step();
+    const widths = calls.map((c) => (c.name === 'set:lineWidth' ? c.args[0] : null));
+    const idx = widths.lastIndexOf(3.2);
+    const stroke = calls.slice(idx).filter((c) => c.name === 'moveTo' || c.name === 'lineTo');
+    // The last 3.2 px path is the pen: its three points, in canvas pixels.
+    expect(stroke.slice(0, 3).map((c) => c.args)).toEqual([
+      [100, 100],
+      [150, 120],
+      [200, 100],
+    ]);
+    expect(strokeColors(calls).filter((c) => c === CANVAS_COLORS.light.trace).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the drawing the right way up: the stage y axis is flipped back to math y (up)', () => {
+    const { env, calls, fire, engine, begin } = setupDrawing();
+    engine.pause();
+    begin();
+    // A triangle with its point at the TOP of the stage (small clientY).
+    const corners = [
+      [200, 40],
+      [120, 220],
+      [280, 220],
+    ];
+    fire('pointerdown', corners[0][0], corners[0][1]);
+    for (let c = 0; c < 3; c += 1) {
+      const [x0, y0] = corners[c];
+      const [x1, y1] = corners[(c + 1) % 3];
+      for (let i = 1; i <= 20; i += 1) {
+        fire('pointermove', x0 + ((x1 - x0) * i) / 20, y0 + ((y1 - y0) * i) / 20);
+      }
+    }
+    fire('pointerup', 200, 40);
+    expect(engine.drawing).toBe(false);
+    calls.length = 0;
+    env.step();
+    // The new shape is drawn as the dashed target: its top vertex is the highest point (smallest
+    // canvas y) and sits above the shape's centre; a flipped drawing would point down.
+    const dashed = calls.findIndex((c) => c.name === 'setLineDash' && (c.args[0] as number[]).length > 0);
+    const afterDash = calls.slice(dashed);
+    const pts = afterDash
+      .slice(0, afterDash.findIndex((c) => c.name === 'stroke'))
+      .filter((c) => c.name === 'moveTo' || c.name === 'lineTo')
+      .map((c) => ({ x: c.args[0] as number, y: c.args[1] as number }));
+    const topY = Math.min(...pts.map((p) => p.y));
+    const top = pts.filter((p) => p.y === topY);
+    const bottomY = Math.max(...pts.map((p) => p.y));
+    const bottom = pts.filter((p) => p.y === bottomY);
+    // One top vertex near the middle, a wide base below it.
+    expect(Math.abs(top[0].x - 200)).toBeLessThan(20);
+    const baseXs = pts.filter((p) => p.y > bottomY - 5).map((p) => p.x);
+    expect(Math.max(...baseXs) - Math.min(...baseXs)).toBeGreaterThan(100);
+    expect(bottom.length).toBeGreaterThan(1);
+  });
+
+  it('leaves no pointer listener behind after destroy', () => {
+    const { env, listeners, engine, begin } = setupDrawing();
+    begin();
+    expect([...listeners.values()].reduce((n, s) => n + s.size, 0)).toBeGreaterThan(0);
+    engine.destroy();
+    expect([...listeners.values()].reduce((n, s) => n + s.size, 0)).toBe(0);
+    expect(env.leftRunning).toBe(0);
+  });
+});
+

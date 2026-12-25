@@ -294,6 +294,24 @@ describe('isDrawingAccepted', () => {
     expect(isDrawingAccepted(largeEnough, stageSize)).toBe(true);
   });
 
+  // These two pin the limits with plain numbers, so changing a constant in math.ts fails them.
+  it('refuses 19 points and accepts 20 (limit written as plain numbers)', () => {
+    const line = (count: number): Point[] =>
+      Array.from({ length: count }, (_, i) => ({ x: (i / (count - 1)) * 500, y: 0 }));
+    expect(isDrawingAccepted(line(19), 1000)).toBe(false);
+    expect(isDrawingAccepted(line(20), 1000)).toBe(true);
+  });
+
+  it('refuses just under 10% of the stage and accepts exactly 10% (plain numbers)', () => {
+    const across = (size: number): Point[] =>
+      Array.from({ length: 30 }, (_, i) => ({ x: (i / 29) * size, y: 0 }));
+    expect(isDrawingAccepted(across(99.9), 1000)).toBe(false);
+    expect(isDrawingAccepted(across(100), 1000)).toBe(true);
+    // The larger side counts, so a tall thin drawing is measured by its height.
+    const tall = across(100).map((p) => ({ x: 0, y: p.x }));
+    expect(isDrawingAccepted(tall, 1000)).toBe(true);
+  });
+
   it('refuses invalid stage sizes', () => {
     const pts = makeCirclePoints(30, 50);
     expect(isDrawingAccepted(pts, 0)).toBe(false);

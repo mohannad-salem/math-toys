@@ -103,7 +103,12 @@ export interface DrawCall {
 export function fakeCanvas(width = 400, height = 300): {
   canvas: HTMLCanvasElement;
   calls: DrawCall[];
+  /** Listeners the engine has added to the canvas right now. */
+  listeners: Map<string, Set<(event: never) => void>>;
+  /** Fires a pointer event at the canvas's listeners, at a position inside the canvas box. */
+  fire: (type: string, x?: number, y?: number) => void;
 } {
+  const listeners = new Map<string, Set<(event: never) => void>>();
   const calls: DrawCall[] = [];
   const state: Record<string, unknown> = {};
   const ctx = new Proxy(state, {
@@ -124,7 +129,28 @@ export function fakeCanvas(width = 400, height = 300): {
     clientHeight: height,
     width: 0,
     height: 0,
+    style: {} as Record<string, string>,
     getContext: () => ctx,
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      right: width,
+      bottom: height,
+      width,
+      height,
+    }),
+    addEventListener: (type: string, l: (event: never) => void) => {
+      const set = listeners.get(type) ?? new Set();
+      set.add(l);
+      listeners.set(type, set);
+    },
+    removeEventListener: (type: string, l: (event: never) => void) => {
+      listeners.get(type)?.delete(l);
+    },
   } as unknown as HTMLCanvasElement;
-  return { canvas, calls };
+  const fire = (type: string, x = 0, y = 0): void => {
+    const event = { type, clientX: x, clientY: y, button: 0, preventDefault: () => {} };
+    for (const l of [...(listeners.get(type) ?? [])]) l(event as never);
+  };
+  return { canvas, calls, listeners, fire };
 }

@@ -64,3 +64,22 @@
   padding: var(--space-2) 0;
   font-size: 21px;
 }
+
+/* Hint over the stage while drawing: bg box, 2 px ink border, along the bottom (docs/design.md). */
+.stage-hint {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--bg);
+  border: 2px solid var(--line);
+  color: var(--ink);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.stage-hint[hidden] {
+  display: none;
+}

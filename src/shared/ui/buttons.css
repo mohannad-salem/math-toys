@@ -29,3 +29,10 @@
 .btn--ghost {
   border-color: var(--soft-line);
 }
+
+/* A toggle button that is on (for example "Cancel drawing"): the toy's pressed fill, as a chip. */
+.btn[aria-pressed='true'] {
+  background: var(--toy-pressed-fill);
+  color: var(--toy-pressed-text);
+  border-color: var(--toy-pressed-fill);
+}
