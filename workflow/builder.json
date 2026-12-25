@@ -1,6 +1,6 @@
 {
-  "builder": "neon",
-  "chosen": "2026-12-12: Yes, same as agent-village",
+  "builder": "threads",
+  "chosen": "2026-12-24: for the next few milestones lets use claude for building the app",
   "tools": [
     "npm",
     "npm.cmd",
