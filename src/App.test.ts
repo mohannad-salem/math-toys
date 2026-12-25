@@ -39,7 +39,7 @@ describe('Blank page and scaffold configuration', () => {
     expect(html).toContain('<div id="root"></div>');
   });
 
-  it('pins Node 26 in .nvmrc and package.json engines with only React runtime deps', () => {
+  it('pins Node 26 in .nvmrc and package.json engines with only React and KaTeX runtime deps', () => {
     const nvmrc = readFileSync(path.join(repoRoot, '.nvmrc'), 'utf8').trim();
     expect(nvmrc).toBe('26');
 
@@ -50,7 +50,7 @@ describe('Blank page and scaffold configuration', () => {
     };
 
     expect(pkg.engines).toEqual({ node: '>=26' });
-    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['react', 'react-dom']);
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['katex', 'react', 'react-dom']);
     expect(pkg.scripts?.lint).toBeTruthy();
     expect(pkg.scripts?.typecheck).toBe('tsc --noEmit');
     expect(pkg.scripts?.test).toBe('vitest run');

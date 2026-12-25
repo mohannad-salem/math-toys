@@ -11,7 +11,7 @@ export function App() {
       <Header theme={theme} onToggleTheme={toggle} />
       <main>
         <Intro />
-        <FourierSection />
+        <FourierSection theme={theme} />
       </main>
       <Footer />
     </div>

@@ -1,0 +1,23 @@
+.chip {
+  font: 700 14px/1 var(--font-head);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-4);
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--surface);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--toy-pressed-fill);
+  color: var(--toy-pressed-text);
+  border-color: var(--toy-pressed-fill);
+}

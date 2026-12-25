@@ -1,0 +1,76 @@
+.meter {
+  display: grid;
+  gap: 5px;
+  margin: 4px 0 14px;
+}
+
+.meter__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font: 600 13px var(--font-head);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.meter__row b {
+  font: 500 24px var(--font-mono);
+  color: var(--ink);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.meter__bar {
+  height: 10px;
+  background: var(--bg);
+}
+
+.meter__bar i {
+  display: block;
+  height: 100%;
+  background: var(--toy);
+  transition: width 0.3s;
+}
+
+.meter small {
+  color: var(--muted);
+  font: 12.5px var(--font-mono);
+}
+
+.cs-rows {
+  margin: 0;
+  display: grid;
+}
+
+.cs-rows > div {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: var(--space-2);
+  padding: 7px 0;
+  border-top: 1px solid var(--soft-line);
+}
+
+.cs-rows dt {
+  font: 700 12px/1.6 var(--font-head);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cs-rows dd {
+  margin: 0;
+  font: 13.5px/1.5 var(--font-mono);
+}
+
+.cs-why {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter__bar i {
+    transition: none;
+  }
+}

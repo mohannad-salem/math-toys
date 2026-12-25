@@ -1,0 +1,284 @@
+// @vitest-environment jsdom
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Fourier from './Fourier';
+
+/** Counts what the engine starts, so a test can check that unmounting leaves nothing running. */
+interface Tally {
+  frames: Set<number>;
+  observers: Set<unknown>;
+  listeners: number;
+  timers: Set<number>;
+}
+
+let container: HTMLDivElement;
+let root: Root;
+let tally: Tally;
+let frameCallbacks: Map<number, FrameRequestCallback>;
+
+function installFakeBrowser(options: { reducedMotion?: boolean } = {}): void {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  tally = { frames: new Set(), observers: new Set(), listeners: 0, timers: new Set() };
+  frameCallbacks = new Map();
+  let nextId = 1;
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    const id = nextId++;
+    tally.frames.add(id);
+    frameCallbacks.set(id, cb);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    tally.frames.delete(id);
+    frameCallbacks.delete(id);
+  });
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: Boolean(options.reducedMotion) && query.includes('prefers-reduced-motion'),
+  }));
+  class FakeObserver {
+    constructor(private readonly cb: (entries: unknown[]) => void) {}
+    observe() {
+      tally.observers.add(this);
+      this.cb([{ isIntersecting: true }]);
+    }
+    disconnect() {
+      tally.observers.delete(this);
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  vi.stubGlobal('ResizeObserver', FakeObserver);
+
+  const realAdd = document.addEventListener.bind(document);
+  const realRemove = document.removeEventListener.bind(document);
+  vi.spyOn(document, 'addEventListener').mockImplementation((type, ...rest) => {
+    if (type === 'visibilitychange') tally.listeners += 1;
+    realAdd(type, ...(rest as [EventListenerOrEventListenerObject]));
+  });
+  vi.spyOn(document, 'removeEventListener').mockImplementation((type, ...rest) => {
+    if (type === 'visibilitychange') tally.listeners -= 1;
+    realRemove(type, ...(rest as [EventListenerOrEventListenerObject]));
+  });
+  const realSetTimeout = window.setTimeout.bind(window);
+  const realClearTimeout = window.clearTimeout.bind(window);
+  vi.spyOn(window, 'setTimeout').mockImplementation(((cb: () => void, ms?: number) => {
+    const id = realSetTimeout(() => {
+      tally.timers.delete(id);
+      cb();
+    }, ms);
+    tally.timers.add(id);
+    return id;
+  }) as typeof window.setTimeout);
+  vi.spyOn(window, 'clearTimeout').mockImplementation(((id: number) => {
+    tally.timers.delete(id);
+    realClearTimeout(id);
+  }) as typeof window.clearTimeout);
+
+  const noop = () => undefined;
+  const context = new Proxy({}, { get: () => noop, set: () => true });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+    context as unknown as CanvasRenderingContext2D,
+  );
+}
+
+function mount(theme: 'light' | 'dark' = 'light'): void {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => {
+    root.render(createElement(Fourier, { theme }));
+  });
+}
+
+function unmount(): void {
+  act(() => root.unmount());
+  container.remove();
+}
+
+function button(name: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll('button')].find((b) => b.textContent === name);
+  if (!found) throw new Error(`No button "${name}"`);
+  return found;
+}
+
+function click(element: Element): void {
+  act(() => {
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  installFakeBrowser();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+});
+
+describe('Fourier exhibit: stage and controls', () => {
+  it('opens with 4 circles, playing, and the π chip pressed (criteria 2, 3, 5)', () => {
+    mount();
+    expect(button('Pause')).toBeTruthy();
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    expect(slider.min).toBe('1');
+    expect(slider.max).toBe('256');
+    expect(slider.value).toBe('4');
+    expect(slider.closest('label')?.textContent).toBe('Circles 4 / 256');
+    expect(button('π').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Star').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Heart').getAttribute('aria-pressed')).toBe('false');
+    unmount();
+  });
+
+  it('labels the canvas and the stage (criteria 1, 9)', () => {
+    mount();
+    const canvas = container.querySelector('canvas');
+    expect(canvas?.getAttribute('role')).toBe('img');
+    expect(canvas?.getAttribute('aria-label')).toBeTruthy();
+    expect(container.querySelector('.stage-live')?.textContent).toBe('EXHIBIT 01 · LIVE');
+    unmount();
+  });
+
+  it('starts paused with reduced motion (criterion 2)', () => {
+    installFakeBrowser({ reducedMotion: true });
+    mount();
+    expect(button('Play')).toBeTruthy();
+    unmount();
+  });
+
+  it('moving the slider changes the label and the value (criterion 3)', () => {
+    mount();
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(slider, '37');
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(slider.closest('label')?.textContent).toBe('Circles 37 / 256');
+    unmount();
+  });
+
+  it('Pause and Play toggle the animation (criterion 4)', () => {
+    mount();
+    expect(tally.frames.size).toBe(1);
+    click(button('Pause'));
+    expect(button('Play')).toBeTruthy();
+    // Pausing draws once more, as a paused frame, then the loop stops.
+    act(() => {
+      for (const [id, cb] of [...frameCallbacks]) {
+        frameCallbacks.delete(id);
+        tally.frames.delete(id);
+        cb(100);
+      }
+    });
+    expect(tally.frames.size).toBe(0);
+    click(button('Play'));
+    expect(button('Pause')).toBeTruthy();
+    expect(tally.frames.size).toBe(1);
+    unmount();
+  });
+
+  it('presses the chip of the shape that was loaded (criterion 5)', () => {
+    mount();
+    click(button('Star'));
+    expect(button('Star').getAttribute('aria-pressed')).toBe('true');
+    expect(button('π').getAttribute('aria-pressed')).toBe('false');
+    click(button('Heart'));
+    expect(button('Heart').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Star').getAttribute('aria-pressed')).toBe('false');
+    unmount();
+  });
+});
+
+describe('Fourier exhibit: notes', () => {
+  it('shows the explanation exactly (criterion 6)', () => {
+    mount();
+    const explain = container.querySelector('.explain');
+    expect(explain?.querySelector('h3')?.textContent).toBe("What's going on");
+    expect(explain?.querySelector('p')?.textContent).toBe(
+      'Every circle spins at a steady speed, and each one rides on the tip of the one before. Big, slow circles sketch the rough shape. Small, fast ones add the sharp corners. With enough circles, the last tip can trace any closed drawing, including yours.',
+    );
+    unmount();
+  });
+
+  it('folds "Go deeper" by default and renders the equation as MathML (criterion 7)', () => {
+    mount();
+    const deeper = [...container.querySelectorAll('details')].find(
+      (d) => d.querySelector('summary')?.textContent === 'Go deeper',
+    );
+    expect(deeper).toBeTruthy();
+    expect(deeper?.open).toBe(false);
+    expect(deeper?.querySelector('math')).toBeTruthy();
+    expect(deeper?.querySelector('.katex-html')).toBeNull();
+    expect(deeper?.textContent).toContain('discrete Fourier transform (DFT)');
+    unmount();
+  });
+
+  it('folds "CS under the hood" by default and shows its rows (criterion 8)', () => {
+    mount();
+    const drawer = [...container.querySelectorAll('details')].find(
+      (d) => d.querySelector('summary')?.textContent === 'CS under the hood',
+    );
+    expect(drawer).toBeTruthy();
+    expect(drawer?.open).toBe(false);
+    const text = drawer?.textContent ?? '';
+    expect(text).toContain('Frame time');
+    expect(text).toContain('4 circles: O(k)');
+    expect(text).toContain('capped at 2');
+    expect(text).toContain('64-bit floats');
+    expect(text).toContain('paused when off screen');
+    expect(text).toContain(
+      'Why not the faster FFT? At 256 points the plain DFT runs once in under a millisecond, and the code stays short enough to read in one go.',
+    );
+    unmount();
+  });
+
+  it('updates the drawer from the engine stats, and the circle count with the slider (criterion 8)', () => {
+    mount();
+    // Run one frame so the engine reports its first stats.
+    act(() => {
+      for (const [id, cb] of [...frameCallbacks]) {
+        frameCallbacks.delete(id);
+        tally.frames.delete(id);
+        cb(performance.now());
+      }
+    });
+    const drawer = container.querySelector('.folded--drawer');
+    expect(drawer?.querySelector('.meter__row b')?.textContent).toMatch(/^\d+\.\d ms$/);
+    expect(drawer?.textContent).toMatch(/\d+\.\d% of the shape's size/);
+    expect(drawer?.textContent).toMatch(/run once in \d+\.\d\d ms/);
+    unmount();
+  });
+});
+
+describe('Fourier exhibit: unmounting (criterion 10)', () => {
+  it('leaves no animation frame, observer, listener or timer running', () => {
+    mount();
+    // Let the loop run and the stats throttle hold a timer.
+    act(() => {
+      for (const [id, cb] of [...frameCallbacks]) {
+        frameCallbacks.delete(id);
+        tally.frames.delete(id);
+        cb(performance.now());
+      }
+    });
+    act(() => {
+      for (const [id, cb] of [...frameCallbacks]) {
+        frameCallbacks.delete(id);
+        tally.frames.delete(id);
+        cb(performance.now() + 5);
+      }
+    });
+    expect(tally.frames.size).toBeGreaterThan(0);
+    expect(tally.observers.size).toBeGreaterThan(0);
+    expect(tally.listeners).toBeGreaterThan(0);
+    unmount();
+    expect(tally.frames.size).toBe(0);
+    expect(tally.observers.size).toBe(0);
+    expect(tally.listeners).toBe(0);
+    expect(tally.timers.size).toBe(0);
+  });
+});
