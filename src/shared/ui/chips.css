@@ -21,3 +21,7 @@
   color: var(--toy-pressed-text);
   border-color: var(--toy-pressed-fill);
 }
+
+.chip--keep-case {
+  text-transform: none;
+}

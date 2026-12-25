@@ -33,6 +33,6 @@
   border-top: 3px solid var(--line);
 }
 
-.folded p {
+.folded p:not(.cs-why) {
   margin: 0 0 10px;
 }

@@ -149,7 +149,12 @@ export default function Fourier({ theme }: ToyProps) {
           <Slider label="Circles" value={k} min={1} max={SAMPLE_COUNT} onChange={changeCircles} />
           <div className="shapes" role="group" aria-label="Shape">
             {SHAPE_CHIPS.map((chip) => (
-              <Chip key={chip.id} pressed={shape === chip.id} onClick={() => chooseShape(chip.id)}>
+              <Chip
+                key={chip.id}
+                pressed={shape === chip.id}
+                keepCase={chip.id === 'pi'}
+                onClick={() => chooseShape(chip.id)}
+              >
                 {chip.label}
               </Chip>
             ))}

@@ -54,6 +54,11 @@ test.describe('Fourier exhibit: header and defaults', () => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
     await expect(page.getByRole('slider', { name: 'Circles 4 / 256' })).toHaveValue('4');
+    // The rendered text is π, not the product sign Π that uppercase would draw.
+    await expect(page.getByRole('button', { name: 'π' })).toHaveText('π', { useInnerText: true });
+    await expect(page.getByRole('button', { name: 'Star' })).toHaveText('STAR', {
+      useInnerText: true,
+    });
     await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
   });
@@ -208,7 +213,8 @@ test.describe('Fourier exhibit: notes', () => {
     const drawer = page.locator('details', { hasText: 'CS under the hood' });
     await drawer.locator('summary').click();
     await page.getByRole('button', { name: 'Pause' }).click();
-    await expect(drawer).toContainText('paused');
+    await expect(drawer).toContainText('now paused');
+    await expect(drawer.locator('.cs-why')).toHaveCSS('margin-top', '12px');
     const bar = await drawer.locator('.meter__bar i').boundingBox();
     const track = await drawer.locator('.meter__bar').boundingBox();
     expect((bar?.width ?? 0) <= (track?.width ?? 0)).toBe(true);
