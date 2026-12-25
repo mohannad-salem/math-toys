@@ -545,6 +545,10 @@ describe('Fourier exhibit: share link', () => {
     const setShape = vi.spyOn(FourierEngine.prototype, 'setShape');
     mount();
     click(button('Pause'));
+    const pressedGuesses = () =>
+      GUESS_RANGES.filter((r) => button(r.label).getAttribute('aria-pressed') === 'true');
+    click(button(GUESS_RANGES[0].label));
+    expect(pressedGuesses()).toHaveLength(1);
     const heartLink = encodeShareState(getPresetShape('heart'));
     act(() => {
       location.hash = `#fourier=${heartLink}`;
@@ -555,15 +559,32 @@ describe('Fourier exhibit: share link', () => {
     expect(button('Pause')).toBeTruthy();
     expect((container.querySelector('input[type="range"]') as HTMLInputElement).value).toBe('4');
     expect(scroll).toHaveBeenLastCalledWith({ behavior: 'instant' });
+    // A good link clears the guess: no chip pressed, no reply.
+    expect(pressedGuesses()).toHaveLength(0);
+    expect(container.querySelector('.predict-reply')?.textContent).toBe('');
+    click(button(GUESS_RANGES[0].label));
+    scroll.mockClear();
     act(() => {
       location.hash = '#fourier=v1.@@@';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(button('π').getAttribute('aria-pressed')).toBe('true');
+    expect(pressedGuesses()).toHaveLength(0);
+    expect(container.querySelector('.predict-reply')?.textContent).toBe('');
+    // A bad link does not scroll.
+    expect(scroll).not.toHaveBeenCalled();
     unmount();
-    // After unmount the listener is gone.
-    const calls = setShape.mock.calls.length;
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(setShape.mock.calls.length).toBe(calls);
+  });
+
+  it('adds one hashchange listener on mount and removes that same one on unmount', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    mount();
+    const added = add.mock.calls.filter(([type]) => type === 'hashchange');
+    expect(added).toHaveLength(1);
+    unmount();
+    const removed = remove.mock.calls.filter(([type]) => type === 'hashchange');
+    expect(removed).toHaveLength(1);
+    expect(removed[0][1]).toBe(added[0][1]);
   });
 });

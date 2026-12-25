@@ -177,6 +177,7 @@ export default function Fourier({ theme }: ToyProps) {
       engine.cancelDrawing();
       setHint(null);
       setManualLink(null);
+      setRound(null);
       setShape(points ? null : 'pi');
       engine.setShape(points ?? getPresetShape('pi'));
       setK(DEFAULT_CIRCLES);
@@ -185,7 +186,8 @@ export default function Fourier({ theme }: ToyProps) {
       if (play) engine.play();
       else engine.pause();
       setPlaying(play);
-      jumpToSection();
+      // Only a good link scrolls; a bad one must look like a normal first load.
+      if (points) jumpToSection();
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
