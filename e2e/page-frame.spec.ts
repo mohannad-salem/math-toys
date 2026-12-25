@@ -105,6 +105,8 @@ for (const [colorScheme, ring] of [
           header.getByRole('link', { name: '01 Fourier' }),
           header.getByRole('button'),
         ];
+        // Wait for React to draw the header, or the first Tab lands on an empty page.
+        await expect(controls[0]).toBeVisible();
         await page.keyboard.press('Tab');
         for (const control of controls) {
           await expect(control).toBeFocused();
