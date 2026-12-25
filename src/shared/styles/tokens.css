@@ -1,0 +1,110 @@
+/* Design tokens from docs/design.md: page colours, toy colours, canvas colours and type.
+   The early script in index.html sets data-theme on <html> before the page first draws. */
+
+:root {
+  color-scheme: light;
+
+  --bg: #fafaf6;
+  --surface: #efeee7;
+  --ink: #111111;
+  --muted: #55554f;
+  --line: #111111;
+  --soft-line: #d6d5cc;
+  --success: #1f7a3a;
+  --warning: #8a5a00;
+  --error: #b5301a;
+
+  /* Toy colours. Each toy owns one: the colour, a text colour, and the pressed chip fill and text. */
+  --fourier: #e4442a;
+  --fourier-text: #b5301a;
+  --fourier-pressed-fill: #e4442a;
+  --fourier-pressed-text: #111111;
+  --matrix: #2b50d8;
+  --matrix-text: #2b50d8;
+  --matrix-pressed-fill: #2b50d8;
+  --matrix-pressed-text: #ffffff;
+  --taylor: #e0a100;
+  --taylor-text: #8a6200;
+  --taylor-pressed-fill: #e0a100;
+  --taylor-pressed-text: #111111;
+  --mandelbrot: #00897b;
+  --mandelbrot-text: #00756a;
+  --mandelbrot-pressed-fill: #00756a;
+  --mandelbrot-pressed-text: #ffffff;
+  --galton: #e2557b;
+  --galton-text: #b83358;
+  --galton-pressed-fill: #e2557b;
+  --galton-pressed-text: #111111;
+
+  /* Canvas colours for the line-drawn toys, on surface. */
+  --canvas-ghost: rgba(17, 17, 17, 0.22);
+  --canvas-helper: rgba(17, 17, 17, 0.28);
+  --canvas-arm: #111111;
+  --canvas-axis: rgba(17, 17, 17, 0.1);
+
+  --focus-ring: #2b50d8;
+
+  /* Type */
+  --font-head: 'Archivo Variable', system-ui, sans-serif;
+  --font-body: 'Public Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Spacing scale: 4 / 8 / 12 / 16 / 24 / 40 / 48 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+  --space-7: 48px;
+
+  --page-pad: 18px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #111112;
+  --surface: #1d1d1f;
+  --ink: #f3f2ee;
+  --muted: #acaba4;
+  --line: #f3f2ee;
+  --soft-line: #34342f;
+  --success: #6fd08c;
+  --warning: #ffc533;
+  --error: #ff8d75;
+
+  --fourier: #ff6a4d;
+  --fourier-text: #ff8d75;
+  --fourier-pressed-fill: #ff6a4d;
+  --fourier-pressed-text: #111111;
+  --matrix: #7590ff;
+  --matrix-text: #7590ff;
+  --matrix-pressed-fill: #7590ff;
+  --matrix-pressed-text: #111111;
+  --taylor: #ffc533;
+  --taylor-text: #ffc533;
+  --taylor-pressed-fill: #ffc533;
+  --taylor-pressed-text: #111111;
+  --mandelbrot: #2fc4b2;
+  --mandelbrot-text: #2fc4b2;
+  --mandelbrot-pressed-fill: #2fc4b2;
+  --mandelbrot-pressed-text: #111111;
+  --galton: #ff7fa0;
+  --galton-text: #ff7fa0;
+  --galton-pressed-fill: #ff7fa0;
+  --galton-pressed-text: #111111;
+
+  --canvas-ghost: rgba(243, 242, 238, 0.22);
+  --canvas-helper: rgba(243, 242, 238, 0.28);
+  --canvas-arm: #f3f2ee;
+  --canvas-axis: rgba(243, 242, 238, 0.1);
+
+  --focus-ring: #7590ff;
+}
+
+@media (min-width: 760px) {
+  :root {
+    --page-pad: 44px;
+  }
+}

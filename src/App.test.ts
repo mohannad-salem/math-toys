@@ -11,7 +11,7 @@ import { App } from './App';
 const repoRoot = path.resolve(import.meta.dirname, '..');
 
 describe('Blank page and scaffold configuration', () => {
-  it('renders an empty React root', () => {
+  it('renders the page frame: header, intro and footer', () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -21,7 +21,10 @@ describe('Blank page and scaffold configuration', () => {
       root.render(createElement(App));
     });
 
-    expect(container.innerHTML).toBe('');
+    expect(container.querySelector('header')?.textContent).toContain('Math Toys');
+    expect(container.querySelector('nav a')?.textContent).toBe('01 Fourier');
+    expect(container.querySelector('h1')?.textContent).toBe('Math you can poke.');
+    expect(container.querySelector('footer')?.textContent).toContain('Built by Mohannad Salem');
 
     act(() => {
       root.unmount();
@@ -77,6 +80,9 @@ describe('Blank page and scaffold configuration', () => {
     const allowedDevDependencies = [
       '@axe-core/playwright',
       '@eslint/js',
+      '@fontsource-variable/archivo',
+      '@fontsource/ibm-plex-mono',
+      '@fontsource/public-sans',
       '@playwright/test',
       '@types/node',
       '@types/react',

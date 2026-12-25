@@ -4,6 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Math Toys</title>
+    <script>
+      // Applies the saved theme (or the device's) before the page first draws, so it never flashes
+      // the wrong theme (D-018). Keep the key in step with src/page/theme.ts.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem('math-toys-theme');
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
