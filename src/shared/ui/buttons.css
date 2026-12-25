@@ -1,0 +1,31 @@
+.btn {
+  font: 700 14px/1 var(--font-head);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-4);
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--surface);
+}
+
+.btn--main {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.btn--main:hover {
+  background: var(--ink);
+  opacity: 0.85;
+}
+
+.btn--ghost {
+  border-color: var(--soft-line);
+}

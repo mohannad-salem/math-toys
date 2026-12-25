@@ -1,0 +1,168 @@
+.site {
+  min-height: 100vh;
+  padding: 0 var(--page-pad) var(--space-5);
+}
+
+/* Header */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 18px 0 14px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 900 22px/1 var(--font-head);
+  font-stretch: 125%;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.toc {
+  display: flex;
+  gap: var(--space-1);
+  order: 3;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.toc a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 10px;
+  font: 600 14px/1 var(--font-head);
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--muted);
+  border-bottom: 4px solid transparent;
+}
+
+.toc a[aria-current='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--fourier);
+}
+
+.toc__square {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: var(--fourier);
+}
+
+.top > .btn {
+  margin-left: auto;
+}
+
+/* Intro */
+.intro {
+  display: grid;
+  gap: 14px;
+  padding: 26px 0 10px;
+  border-top: 3px solid var(--line);
+}
+
+.intro h1 {
+  margin: 0;
+  font: 850 clamp(46px, 10.5vw, 112px) / 0.9 var(--font-head);
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+}
+
+.intro h1 span {
+  color: var(--fourier);
+}
+
+.intro p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 19px;
+  color: var(--muted);
+}
+
+/* Toy section */
+.toy {
+  margin-top: var(--space-6);
+  padding-top: 18px;
+  border-top: 3px solid var(--line);
+}
+
+.toy-body {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.stage {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stage-box {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: var(--surface);
+}
+
+.stage-box--message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.stage-box--message p {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--muted);
+}
+
+/* Footer */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin-top: var(--space-7);
+  padding-top: 14px;
+  border-top: 3px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Two columns from 760 px wide: the stage at 1.5 parts, the notes at 1 part, at least 290 px. */
+@media (min-width: 760px) {
+  .toy-body {
+    grid-template-columns: minmax(0, 1.5fr) minmax(290px, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .stage-box {
+    aspect-ratio: 4 / 3;
+  }
+
+  .toc {
+    order: 0;
+    width: auto;
+    margin-left: auto;
+  }
+
+  .top > .btn {
+    margin-left: 0;
+  }
+}
