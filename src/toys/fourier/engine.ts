@@ -151,6 +151,11 @@ export class FourierEngine {
     this.lifecycle.invalidate();
   }
 
+  /** The shape now on the stage: 256 resampled points, ready to write into a share link. */
+  getShape(): readonly Point[] {
+    return this.target;
+  }
+
   /** Uses the first k circles. Clears the old trace and redraws on the next frame. */
   setCircles(k: number): void {
     const max = Math.max(1, this.circles.length || SAMPLE_COUNT);

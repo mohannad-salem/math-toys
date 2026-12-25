@@ -243,7 +243,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const toy = page.locator('#fourier');
       const controls = toy.locator('button, input, summary');
       const count = await controls.count();
-      expect(count).toBe(11); // 3 guess chips, Pause, the slider, 3 shape chips, Draw your own and 2 folded-section summaries
+      expect(count).toBe(12); // 3 guess chips, Pause, the slider, 3 shape chips, Draw your own, Copy link and 2 folded-section summaries
       for (let i = 0; i < count; i += 1) {
         const box = await controls.nth(i).boundingBox();
         expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
@@ -443,5 +443,95 @@ test.describe('Fourier exhibit: draw your own', () => {
     await page.mouse.up();
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
     await expect(drawButton(page)).toBeVisible();
+  });
+});
+
+test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
+  const heartLink = async (page: Page): Promise<string> => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Heart' }).click();
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+
+  test('Copy link copies the address with the shape; the label returns after 2 seconds', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Heart' }).click();
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/#fourier=v1\.[A-Za-z0-9_-]{342}$/);
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible({
+      timeout: 3500,
+    });
+  });
+
+  test('double-tapping Copy link keeps the label right', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Copy link' }).dblclick();
+    await expect(page.getByRole('button', { name: 'Link copied' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible({
+      timeout: 3500,
+    });
+  });
+
+  test('a blocked clipboard shows "Couldn\'t copy" and a selected field with the link', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.reject(new Error('blocked')) },
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByRole('button', { name: "Couldn't copy" })).toBeVisible();
+    const field = page.getByRole('textbox', { name: 'Link to copy by hand' });
+    await expect(field).toHaveValue(/#fourier=v1\./);
+    const selected = await field.evaluate((el: HTMLInputElement) =>
+      el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0),
+    );
+    expect(selected).toMatch(/#fourier=v1\./);
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible({
+      timeout: 3500,
+    });
+  });
+
+  test('opening a good link loads that shape at 4 circles, playing, scrolled to the section', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const link = await heartLink(page);
+    const fresh = await context.newPage();
+    await fresh.goto(link);
+    await expect(fresh.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await expect(fresh.getByRole('slider', { name: /^Circles/ })).toHaveValue('4');
+    await expect(fresh.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(fresh.getByRole('button', { name: 'Heart' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect.poll(() => fresh.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(fresh.locator('#fourier')).toBeInViewport();
+  });
+
+  test('a bad link opens the default π view', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const hash of ['#fourier=v1.@@@', '#fourier=v2.AAAA', `#fourier=v1.${'A'.repeat(2500)}`]) {
+      await page.goto(`/${hash}`);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('slider', { name: /^Circles/ })).toHaveValue('4');
+      expect(await drawnPixels(page)).toBeGreaterThan(0);
+    }
+    expect(errors).toEqual([]);
   });
 });
