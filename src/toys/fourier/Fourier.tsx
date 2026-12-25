@@ -7,7 +7,15 @@ import { CsDrawer } from '../../shared/ui/CsDrawer';
 import { FoldedSection } from '../../shared/ui/FoldedSection';
 import { Slider } from '../../shared/ui/Slider';
 import { DEFAULT_CIRCLES, FourierEngine, type DrawingResult, type FourierStats } from './engine';
-import { SAMPLE_COUNT, clearAt, getPresetShape, type GuessRange, type ShapeId } from './math';
+import {
+  SAMPLE_COUNT,
+  clearAt,
+  decodeShareState,
+  encodeShareState,
+  getPresetShape,
+  type GuessRange,
+  type ShapeId,
+} from './math';
 import { Predict, type PredictRound } from './Predict';
 import './fourier.css';
 
@@ -16,6 +24,22 @@ const SHAPE_CHIPS: readonly { id: ShapeId; label: string }[] = [
   { id: 'star', label: 'Star' },
   { id: 'heart', label: 'Heart' },
 ];
+
+const HASH_PREFIX = '#fourier=';
+const COPY_LABEL_MS = 2000;
+
+type CopyStatus = 'idle' | 'copied' | 'failed';
+
+const COPY_LABELS: Record<CopyStatus, string> = {
+  idle: 'Copy link',
+  copied: 'Link copied',
+  failed: "Couldn't copy",
+};
+
+// No animation on navigation (docs/design.md, Motion): jump straight to the section.
+function jumpToSection(): void {
+  document.getElementById('fourier')?.scrollIntoView?.({ behavior: 'instant' });
+}
 
 const DRAW_HINT = 'Draw one loop with your finger or mouse. Lift to finish.';
 const TOO_SHORT_HINT = 'Too short to trace. Draw a bigger loop.';
@@ -95,23 +119,79 @@ export default function Fourier({ theme }: ToyProps) {
   const [store] = useState(() => new StatsStore());
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
   const [k, setK] = useState(DEFAULT_CIRCLES);
-  const [shape, setShape] = useState<ShapeId | null>('pi');
+  // The page address is read here, in the page code; the reader in math.ts stays pure (D-014).
+  // A bad link gives null and leaves the default π view.
+  const [linked] = useState(() =>
+    location.hash.startsWith(HASH_PREFIX)
+      ? decodeShareState(location.hash.slice(HASH_PREFIX.length))
+      : null,
+  );
+  const [shape, setShape] = useState<ShapeId | null>(linked ? null : 'pi');
   const [round, setRound] = useState<PredictRound | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
+  // Set only when the clipboard is blocked: the link is shown so the visitor can copy it by hand.
+  const [manualLink, setManualLink] = useState<string | null>(null);
+  const copyTimer = useRef<number | null>(null);
+  const manualRef = useRef<HTMLInputElement>(null);
+  // Counts blocked copies, so the field is focused and selected after every one of them.
+  const [blockedTaps, setBlockedTaps] = useState(0);
   const drawing = hint !== null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const engine = new FourierEngine(canvas, { circles: DEFAULT_CIRCLES, onStats: store.set });
-    engine.setShape(getPresetShape('pi'));
+    engine.setShape(linked ?? getPresetShape('pi'));
     engine.start();
     engineRef.current = engine;
+    if (linked) {
+      jumpToSection();
+    }
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [store]);
+  }, [store, linked]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (blockedTaps > 0) {
+      manualRef.current?.focus();
+      manualRef.current?.select();
+    }
+  }, [blockedTaps]);
+
+  // A link pasted into the address bar of an open page changes only the hash: apply it like a
+  // first load. A good link loads its shape; a bad one gives the default π view.
+  useEffect(() => {
+    const onHashChange = () => {
+      const engine = engineRef.current;
+      if (!engine || !location.hash.startsWith(HASH_PREFIX)) return;
+      const points = decodeShareState(location.hash.slice(HASH_PREFIX.length));
+      engine.cancelDrawing();
+      setHint(null);
+      setManualLink(null);
+      setRound(null);
+      setShape(points ? null : 'pi');
+      engine.setShape(points ?? getPresetShape('pi'));
+      setK(DEFAULT_CIRCLES);
+      engine.setCircles(DEFAULT_CIRCLES);
+      const play = !prefersReducedMotion();
+      if (play) engine.play();
+      else engine.pause();
+      setPlaying(play);
+      // Only a good link scrolls; a bad one must look like a normal first load.
+      if (points) jumpToSection();
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   useEffect(() => {
     engineRef.current?.setTheme(theme);
@@ -148,6 +228,7 @@ export default function Fourier({ theme }: ToyProps) {
           return;
         }
         setHint(null);
+        setManualLink(null);
         setShape(null);
         setPlaying(true);
       },
@@ -171,10 +252,33 @@ export default function Fourier({ theme }: ToyProps) {
     );
   };
 
+  const copyLink = async () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const link = `${location.href.split('#')[0]}${HASH_PREFIX}${encodeShareState(engine.getShape())}`;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(link);
+      copied = true;
+    } catch {
+      // No clipboard, or it was blocked: show the link instead.
+    }
+    setManualLink(copied ? null : link);
+    if (!copied) setBlockedTaps((n) => n + 1);
+    setCopyStatus(copied ? 'copied' : 'failed');
+    // A second tap restarts the 2 seconds, so the label never flips back early.
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => {
+      copyTimer.current = null;
+      setCopyStatus('idle');
+    }, COPY_LABEL_MS);
+  };
+
   const guess = (range: GuessRange) => {
     const engine = engineRef.current;
     if (!engine) return;
     stopDrawing();
+    setManualLink(null);
     setShape('pi');
     engine.setShape(getPresetShape('pi'));
     setK(1);
@@ -186,6 +290,7 @@ export default function Fourier({ theme }: ToyProps) {
 
   const chooseShape = (id: ShapeId) => {
     stopDrawing();
+    setManualLink(null);
     setShape(id);
     engineRef.current?.setShape(getPresetShape(id));
   };
@@ -228,6 +333,18 @@ export default function Fourier({ theme }: ToyProps) {
           <Button aria-pressed={drawing} onClick={toggleDrawing}>
             {drawing ? 'Cancel drawing' : 'Draw your own'}
           </Button>
+          <Button variant="ghost" onClick={() => void copyLink()}>{COPY_LABELS[copyStatus]}</Button>
+          {manualLink !== null && (
+            <input
+              ref={manualRef}
+              className="share-field"
+              type="text"
+              readOnly
+              value={manualLink}
+              aria-label="Link to copy by hand"
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          )}
         </div>
       </div>
 

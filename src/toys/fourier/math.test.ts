@@ -381,6 +381,36 @@ describe('measureGap, CLEAR_THRESHOLD, clearAt, and GUESS_RANGES', () => {
 });
 
 describe('encodeShareState and decodeShareState', () => {
+  it('pins the link limits with plain numbers (15 refused, 16 accepted, 128 accepted, 129 refused)', () => {
+    expect(decodeShareState(encodeRawBytesAsV1(new Uint8Array(15 * 2)))).toBeNull();
+    expect(decodeShareState(encodeRawBytesAsV1(new Uint8Array(16 * 2)))).toHaveLength(256);
+    expect(decodeShareState(encodeRawBytesAsV1(new Uint8Array(128 * 2)))).toHaveLength(256);
+    expect(decodeShareState(encodeRawBytesAsV1(new Uint8Array(129 * 2)))).toBeNull();
+    // 2,001 characters: refused for length alone, whatever the payload is.
+    expect(decodeShareState(`v1.${'A'.repeat(1998)}`)).toBeNull();
+  });
+
+  it('decodes the same points, in the same order, as the rounded 128 points resampled to 256', () => {
+    for (const shape of [
+      PRESET_SHAPES.pi,
+      PRESET_SHAPES.star,
+      PRESET_SHAPES.heart,
+      makeSquarePoints(1),
+    ]) {
+      const rounded128 = prepareShape(shape, SHARE_POINT_COUNT).map((p) => ({
+        x: (Math.round(((p.x + 1) / 2) * 255) / 255) * 2 - 1,
+        y: (Math.round(((p.y + 1) / 2) * 255) / 255) * 2 - 1,
+      }));
+      const expected = resample(rounded128, 256);
+      const decoded = decodeShareState(encodeShareState(shape));
+      expect(decoded).toHaveLength(256);
+      decoded!.forEach((pt, i) => {
+        expect(pt.x).toBeCloseTo(expected[i].x, 12);
+        expect(pt.y).toBeCloseTo(expected[i].y, 12);
+      });
+    }
+  });
+
   it('writes v1.<base64url> of ~345 characters for 128 quantised points', () => {
     const encoded = encodeShareState(PRESET_SHAPES.pi);
     expect(encoded.startsWith('v1.')).toBe(true);
