@@ -243,13 +243,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
       const toy = page.locator('#fourier');
       const controls = toy.locator('button, input, summary');
       const count = await controls.count();
-      expect(count).toBe(8); // Pause, the slider, 3 chips, Draw your own and 2 folded-section summaries
+      expect(count).toBe(11); // 3 guess chips, Pause, the slider, 3 shape chips, Draw your own and 2 folded-section summaries
       for (let i = 0; i < count; i += 1) {
         const box = await controls.nth(i).boundingBox();
         expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
         expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       }
-      for (const name of ['Pause', 'π', 'Star', 'Heart']) {
+      for (const name of ['Pause', 'π', 'Star', 'Heart', '1–8', '9–25', '26–256']) {
         await expect(toy.getByRole('button', { name })).toBeVisible();
       }
       await expect(toy.getByRole('slider', { name: /^Circles/ })).toBeVisible();
