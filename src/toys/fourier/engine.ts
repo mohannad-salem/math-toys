@@ -97,6 +97,8 @@ export class FourierEngine {
   private phase = 0;
   private trace: Point[] = [];
   private traceIndex = 0;
+  /** True once a loop has finished: the whole curve stays on screen from then on (D-022). */
+  private traceComplete = false;
   private fullTrace: Point[] | null = null;
 
   private frameMs = 0;
@@ -290,6 +292,7 @@ export class FourierEngine {
     this.phase = 0;
     this.trace = [];
     this.traceIndex = 0;
+    this.traceComplete = false;
     this.fullTrace = null;
   }
 
@@ -308,8 +311,16 @@ export class FourierEngine {
   private frame(frame: FrameInfo): void {
     const started = this.env.now();
     if (frame.running) {
-      this.phase = (this.phase + frame.dt / LOOP_MS) % 1;
-      this.extendTrace(this.phase);
+      const advanced = this.phase + frame.dt / LOOP_MS;
+      this.phase = advanced % 1;
+      // Only a real wrap past the end of the loop finishes the curve; frames that land in
+      // the same trace step (60 Hz and faster) or a resume with dt 0 must not.
+      if (advanced >= 1) {
+        this.traceComplete = true;
+        this.trace = [];
+      } else {
+        this.extendTrace(this.phase);
+      }
     }
     this.draw(frame.running);
     const spent = this.env.now() - started;
@@ -330,13 +341,10 @@ export class FourierEngine {
     });
   }
 
-  /** Adds trace points up to loop phase t; a new loop starts a fresh trace. */
+  /** Adds trace points up to loop phase t while the first loop is still being traced. */
   private extendTrace(t: number): void {
+    if (this.traceComplete) return;
     const wanted = Math.floor(t * TRACE_STEPS);
-    if (wanted < this.traceIndex) {
-      this.trace = [];
-      this.traceIndex = 0;
-    }
     while (this.traceIndex <= wanted) {
       this.trace.push(evaluateTip(this.circles, this.k, this.traceIndex / TRACE_STEPS));
       this.traceIndex += 1;
@@ -419,8 +427,8 @@ export class FourierEngine {
     ctx.lineTo(px(state.tip.x), py(state.tip.y));
     ctx.stroke();
 
-    // Traced curve: the part so far while running, the whole curve while paused.
-    const traced = running ? this.trace : this.wholeTrace();
+    // Traced curve: the part so far during the first loop, the whole curve once it is done or paused.
+    const traced = running && !this.traceComplete ? this.trace : this.wholeTrace();
     if (traced.length > 1) {
       ctx.lineWidth = TRACE_WIDTH;
       ctx.strokeStyle = colors.trace;

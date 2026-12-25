@@ -194,7 +194,7 @@ test.describe('Fourier exhibit: notes', () => {
     await expect(drawer).toContainText('64-bit floats');
     await expect(drawer).toContainText('paused when off screen');
     await expect(drawer.locator('.cs-why')).toHaveText(
-      'Why not the faster FFT? At 256 points the plain DFT runs once in under a millisecond, and the code stays short enough to read in one go.',
+      'Why not the faster FFT? At 256 points the plain DFT runs once in a few milliseconds, and the code stays short enough to read in one go.',
     );
 
     // The circle count follows the slider.

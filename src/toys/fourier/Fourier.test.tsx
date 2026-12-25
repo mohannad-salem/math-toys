@@ -241,7 +241,7 @@ describe('Fourier exhibit: notes', () => {
     expect(text).toContain('64-bit floats');
     expect(text).toContain('paused when off screen');
     expect(text).toContain(
-      'Why not the faster FFT? At 256 points the plain DFT runs once in under a millisecond, and the code stays short enough to read in one go.',
+      'Why not the faster FFT? At 256 points the plain DFT runs once in a few milliseconds, and the code stays short enough to read in one go.',
     );
     unmount();
   });
