@@ -34,7 +34,7 @@ Follows: docs/design.md (look), docs/architecture.md (three layers and the engin
 16. `math.ts` has a function that measures the gap between the traced curve for k circles and the target shape: the average distance, as a share of the shape's size. A named constant `CLEAR_THRESHOLD` sets when the π counts as "clear". `clearAt` is the smallest k whose gap is under the threshold for the π shape.
 17. The thread sets a starting `CLEAR_THRESHOLD` and writes in its pull request which circle count (`clearAt`) it gives. It sets three range choices so that `clearAt` falls in exactly one of them. Mohannad confirms or adjusts the threshold by eye during his hand test. If he adjusts it, the ranges are re-set to match, in the same milestone. A unit test pins `clearAt` and checks that exactly one range contains it.
 18. The prompt reads "How many circles does it take to draw a clear π?", with the three range chips. Choosing one presses that chip, loads π, sets the slider to 1 circle and starts playing. The reply line (a live region) reads "Your guess: <range>. The slider is back at 1 circle. Drag it up and watch for the moment the π appears."
-19. After a guess, the first time the slider reaches `clearAt` or more, the reply reads either "The π became clear at <clearAt> circles. You guessed <range>, so you were right." or "… You guessed <range>, so not quite this time." Choosing again starts a new round.
+19. After a guess, the first time the slider reaches `clearAt` or more, the reply reads either "The π became clear at <clearAt> circles. You guessed <range>, so you were right." or "… You guessed <range>, so not quite this time." Choosing again starts a new round. Loading another shape ends the round, whether or not the answer had been revealed: when the visitor picks **Star** or **Heart**, finishes a drawing that is accepted, or opens a share link, no range chip is pressed and the reply line is empty. Pressing the **π** chip during a round keeps the round (D-024).
 
 ### Explanation and folded sections (D-001)
 
@@ -44,7 +44,7 @@ Follows: docs/design.md (look), docs/architecture.md (three layers and the engin
 
 ### Share link (D-003, D-014)
 
-23. **Copy link** copies the page address with `#fourier=v1.<state>`. The state is the current shape as 128 points, each x and y rounded to one of 256 steps (1 byte each), packed as base64url (about 350 characters). The button reads "Link copied" for 2 seconds.
+23. **Copy link** copies the page address, without any query string (the part after a `?`), followed by `#fourier=v1.<state>`. The link holds only the drawing (docs/data-model.md). The state is the current shape as 128 points, each x and y rounded to one of 256 steps (1 byte each), packed as base64url (about 350 characters). The button reads "Link copied" for 2 seconds.
 24. If the clipboard is blocked, the button reads "Couldn't copy" for 2 seconds, and the link appears in a selected text field so the visitor can copy it by hand.
 25. Opening a page address with a valid `#fourier=v1.` link loads that shape (resampled to 256 points) at 4 circles, playing, and scrolls to the Fourier section.
 26. A link longer than 2,000 characters, a decoded point count outside 16 to 128, invalid base64url, or an unknown version opens the default π view. Nothing is thrown to the page, and nothing freezes.

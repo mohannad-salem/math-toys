@@ -10,6 +10,7 @@ When a milestone is finished, the design partner's "milestone close" session mov
 
 ## Rules in force
 
+- D-024: In the Fourier toy, loading another shape (picking Star or Heart, finishing a drawing that is accepted, or opening a share link) ends the guess round, revealed or not: no range chip is pressed and the reply line is empty; pressing the π chip keeps the round. (page-frame-fourier)
 - D-023: The closing line of the Fourier "CS under the hood" section says the plain DFT runs once "in a few milliseconds", never "in under a millisecond". (page-frame-fourier)
 - D-022: While the Fourier toy plays, the finished traced curve stays on screen after the first loop and the circles keep running along it; the trace is still cleared when the visitor moves the slider, loads a shape or a drawing, or starts a guess round. (page-frame-fourier)
 - D-021: Fonts are stored in the project and never loaded from Google Fonts or any other site: Fontsource npm packages as development dependencies (Archivo variable with width and weight axes, Public Sans 400 and 600, IBM Plex Mono 400 and 500), bundled by Vite into the built site. (page-frame-fourier)
@@ -47,6 +48,13 @@ Decision: what Mohannad chose
 Why: his reason, in a sentence or two
 Applies to: which parts of the app this rule covers
 ```
+
+## D-024: Loading another shape ends the guess round (2026-12-25)
+Question: what happens to a guess round when the visitor loads another shape? (page-frame-fourier milestone; found by the Codex review and reproduced by the consultant)
+Options considered: A. end the round when another shape loads; B. keep the round open, as the code does now.
+Decision: A. When the visitor picks Star or Heart, finishes a drawing that is accepted, or opens a share link, the round ends: no range chip is pressed and the reply line is empty, whether or not the answer had been revealed. Pressing the π chip during a round keeps the round. Choosing a range again starts a new round, as before.
+Why: with B, moving the slider on a Star said "The π became clear at 14 circles", which is wrong for the shape on screen.
+Applies to: the Fourier toy's predict prompt, shape chips, drawing mode and share links (page-frame-fourier, criterion 19).
 
 ## D-023: The DFT runs "in a few milliseconds" (2026-12-25)
 Question: the closing line of "CS under the hood" said the DFT runs "in under a millisecond", but the live readout just above it measured about 2 ms on Mohannad's PC. Does the line change? (page-frame-fourier milestone)
