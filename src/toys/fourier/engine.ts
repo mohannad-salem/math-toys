@@ -105,6 +105,8 @@ export class FourierEngine {
   private drawingHandlers: DrawingHandlers | null = null;
   /** The stroke being drawn, in math coordinates (y grows upward). Null between strokes. */
   private pen: Point[] | null = null;
+  /** The pointer that started the stroke; every other pointer is ignored until it ends. */
+  private penPointerId: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, options: FourierEngineOptions = {}) {
     const ctx = canvas.getContext('2d');
@@ -214,6 +216,7 @@ export class FourierEngine {
   private endDrawing(): void {
     this.drawingHandlers = null;
     this.pen = null;
+    this.penPointerId = null;
     this.canvas.style.touchAction = '';
     this.canvas.style.cursor = '';
   }
@@ -229,15 +232,16 @@ export class FourierEngine {
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
-    if (!this.drawingHandlers || event.button > 0) return;
+    if (!this.drawingHandlers || event.button > 0 || this.penPointerId !== null) return;
     event.preventDefault();
+    this.penPointerId = event.pointerId;
     this.pen = [this.toMath(event)];
     this.drawingHandlers.onStroke?.();
     this.lifecycle.invalidate();
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.pen) return;
+    if (!this.pen || event.pointerId !== this.penPointerId) return;
     const rect = this.canvas.getBoundingClientRect();
     const inside =
       event.clientX >= rect.left &&
@@ -258,11 +262,13 @@ export class FourierEngine {
   };
 
   /** Lifting the pointer, a cancelled touch and leaving the stage all finish the stroke. */
-  private readonly onPointerEnd = (): void => {
+  private readonly onPointerEnd = (event?: PointerEvent): void => {
     const handlers = this.drawingHandlers;
     const pen = this.pen;
     if (!handlers || !pen) return;
+    if (event && event.pointerId !== this.penPointerId) return;
     this.pen = null;
+    this.penPointerId = null;
     if (!isDrawingAccepted(pen, STAGE_SIZE)) {
       handlers.onResult('too-short');
       this.lifecycle.invalidate();
@@ -363,6 +369,19 @@ export class FourierEngine {
       if (close) ctx.closePath();
     };
 
+    // In drawing mode only the visitor's stroke is shown; the old shape returns afterwards.
+    if (this.drawingHandlers) {
+      if (this.pen && this.pen.length > 1) {
+        ctx.lineWidth = TRACE_WIDTH;
+        ctx.strokeStyle = colors.trace;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        path(this.pen, false);
+        ctx.stroke();
+      }
+      return;
+    }
+
     // Dashed target shape.
     ctx.lineWidth = 1.25;
     ctx.strokeStyle = colors.target;
@@ -403,15 +422,6 @@ export class FourierEngine {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       path(traced, false);
-      ctx.stroke();
-    }
-
-    if (this.pen && this.pen.length > 1) {
-      ctx.lineWidth = TRACE_WIDTH;
-      ctx.strokeStyle = colors.trace;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      path(this.pen, false);
       ctx.stroke();
     }
 

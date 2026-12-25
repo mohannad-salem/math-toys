@@ -106,7 +106,7 @@ export function fakeCanvas(width = 400, height = 300): {
   /** Listeners the engine has added to the canvas right now. */
   listeners: Map<string, Set<(event: never) => void>>;
   /** Fires a pointer event at the canvas's listeners, at a position inside the canvas box. */
-  fire: (type: string, x?: number, y?: number) => void;
+  fire: (type: string, x?: number, y?: number, pointerId?: number) => void;
 } {
   const listeners = new Map<string, Set<(event: never) => void>>();
   const calls: DrawCall[] = [];
@@ -148,8 +148,8 @@ export function fakeCanvas(width = 400, height = 300): {
       listeners.get(type)?.delete(l);
     },
   } as unknown as HTMLCanvasElement;
-  const fire = (type: string, x = 0, y = 0): void => {
-    const event = { type, clientX: x, clientY: y, button: 0, preventDefault: () => {} };
+  const fire = (type: string, x = 0, y = 0, pointerId = 1): void => {
+    const event = { type, clientX: x, clientY: y, pointerId, button: 0, preventDefault: () => {} };
     for (const l of [...(listeners.get(type) ?? [])]) l(event as never);
   };
   return { canvas, calls, listeners, fire };

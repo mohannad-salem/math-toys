@@ -342,8 +342,9 @@ test.describe('Fourier exhibit: draw your own', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Pause' }).click();
     await drawButton(page).click();
+    // In drawing mode the old shape is hidden: the stage is blank until the stroke starts.
+    await expect.poll(() => drawnPixels(page)).toBe(0);
     await dragLoop(page, 100);
-    // The stroke shows while the pointer is down.
     await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
     await page.mouse.up();
     await expect(page.getByText(DRAW_HINT)).toBeHidden();
@@ -396,7 +397,10 @@ test.describe('Fourier exhibit: draw your own', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Heart' }).click();
     await drawButton(page).click();
+    await expect.poll(() => drawnPixels(page)).toBe(0);
     await cancelButton(page).click();
+    // The previous shape comes back.
+    await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
     await expect(drawButton(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByText(DRAW_HINT)).toBeHidden();
     await expect(page.getByRole('button', { name: 'Heart' })).toHaveAttribute('aria-pressed', 'true');
@@ -407,6 +411,7 @@ test.describe('Fourier exhibit: draw your own', () => {
     await page.goto('/');
     await drawButton(page).click();
     await page.keyboard.press('Escape');
+    await expect.poll(() => drawnPixels(page)).toBeGreaterThan(100);
     await expect(drawButton(page)).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByText(DRAW_HINT)).toBeHidden();
     await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');

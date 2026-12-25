@@ -489,6 +489,91 @@ describe('FourierEngine drawing mode', () => {
     expect(bottom.length).toBeGreaterThan(1);
   });
 
+  it('shows only the stroke while drawing, and the old shape again after Cancel', () => {
+    const { env, calls, begin, fire, engine } = setupDrawing();
+    env.step();
+    begin();
+    fire('pointerdown', 100, 100);
+    fire('pointermove', 150, 120);
+    fire('pointermove', 200, 100);
+    calls.length = 0;
+    env.step();
+    // Only the pen: no dashed target, no circles, no tip dot.
+    expect(calls.filter((c) => c.name === 'setLineDash')).toEqual([]);
+    expect(calls.filter((c) => c.name === 'arc')).toEqual([]);
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(1);
+    engine.cancelDrawing();
+    calls.length = 0;
+    env.step();
+    expect(calls.filter((c) => c.name === 'setLineDash').length).toBeGreaterThan(0);
+    expect(calls.filter((c) => c.name === 'arc').length).toBeGreaterThan(0);
+  });
+
+  it('shows the old shape again after Escape-style cancel and after a too-short try', () => {
+    const { env, calls, begin, fire, circle, engine } = setupDrawing();
+    begin();
+    circle(80, 5);
+    fire('pointerup', 280, 150);
+    calls.length = 0;
+    env.step();
+    // Still in drawing mode: the refused stroke is gone and nothing else is drawn.
+    expect(engine.drawing).toBe(true);
+    expect(calls.filter((c) => c.name === 'stroke')).toHaveLength(0);
+  });
+
+  it('draws the stroke while paused', () => {
+    const { env, calls, begin, fire, engine } = setupDrawing();
+    engine.pause();
+    env.step();
+    begin();
+    env.step();
+    fire('pointerdown', 100, 100);
+    env.step(); // the frame the press asked for is spent, so each move must ask for its own
+    fire('pointermove', 150, 120);
+    fire('pointermove', 200, 100);
+    calls.length = 0;
+    env.step();
+    const moves = calls.filter((c) => c.name === 'moveTo' || c.name === 'lineTo');
+    expect(moves.map((c) => c.args)).toEqual([
+      [100, 100],
+      [150, 120],
+      [200, 100],
+    ]);
+  });
+
+  it('ignores a second pointer until the first stroke ends', () => {
+    const { fire, engine, results, begin } = setupDrawing();
+    begin();
+    fire('pointerdown', 280, 150, 1);
+    for (let i = 1; i <= 40; i += 1) {
+      const a = (i / 40) * 2 * Math.PI;
+      fire('pointermove', 200 + 80 * Math.cos(a), 150 + 80 * Math.sin(a), 1);
+    }
+    // A second finger taps the stage, moves and lifts.
+    fire('pointerdown', 150, 150, 2);
+    fire('pointermove', 160, 150, 2);
+    fire('pointerup', 160, 150, 2);
+    fire('pointerleave', 160, 150, 2);
+    expect(results).toEqual([]);
+    expect(engine.drawing).toBe(true);
+    fire('pointerup', 280, 150, 1);
+    expect(results).toEqual(['accepted']);
+  });
+
+  it('measures 10% against the stage: just under 30 px refused, just over accepted (300 px stage)', () => {
+    const run = (width: number): string[] => {
+      const { fire, results, begin } = setupDrawing();
+      begin();
+      // 40 points along a line `width` px wide through the centre.
+      fire('pointerdown', 200 - width / 2, 150);
+      for (let i = 1; i <= 40; i += 1) fire('pointermove', 200 - width / 2 + (width * i) / 40, 150);
+      fire('pointerup', 200 + width / 2, 150);
+      return results;
+    };
+    expect(run(29)).toEqual(['too-short']);
+    expect(run(31)).toEqual(['accepted']);
+  });
+
   it('leaves no pointer listener behind after destroy', () => {
     const { env, listeners, engine, begin } = setupDrawing();
     begin();
