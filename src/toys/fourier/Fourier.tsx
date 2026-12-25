@@ -47,7 +47,7 @@ const TOO_SHORT_HINT = 'Too short to trace. Draw a bigger loop.';
 const DFT_TEX = 'X_k = \\frac{1}{N}\\sum_{n=0}^{N-1} x_n\\, e^{-2\\pi i k n / N}';
 
 const FFT_NOTE =
-  'Why not the faster FFT? At 256 points the plain DFT runs once in under a millisecond, and the code stays short enough to read in one go.';
+  'Why not the faster FFT? At 256 points the plain DFT runs once in a few milliseconds, and the code stays short enough to read in one go.';
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

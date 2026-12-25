@@ -255,15 +255,86 @@ describe('FourierEngine', () => {
     engine.destroy();
   });
 
-  it('loops every 9 seconds', () => {
+  const wholeCurve = (k: number): { x: number; y: number }[] =>
+    Array.from({ length: 513 }, (_, i) => toCanvas(evaluateTip(PI_CIRCLES, k, i / 512)));
+
+  it('keeps the whole curve once the first 9-second loop ends', () => {
     const { env, calls, engine } = setup();
     env.step(); // first frame: dt is 0
     play(env, 8900);
-    expect(tracePoints(calls).length).toBeGreaterThan(500);
-    play(env, 200);
-    const afterWrap = tracePoints(calls).length;
-    expect(afterWrap).toBeGreaterThan(1);
-    expect(afterWrap).toBeLessThan(20);
+    const first = tracePoints(calls);
+    expect(first.length).toBeGreaterThan(500);
+    expect(first.length).toBeLessThan(513);
+    play(env, 200); // the loop wraps
+    const afterWrap = tracePoints(calls);
+    expect(afterWrap.length).toBe(513);
+    afterWrap.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(wholeCurve(4)[i].x, 6);
+      expect(p.y).toBeCloseTo(wholeCurve(4)[i].y, 6);
+    });
+    engine.destroy();
+  });
+
+  it('keeps the same curve, with the circles still running, over later loops', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    play(env, 9100);
+    const tipAtWrap = tipDot(calls);
+    play(env, 9000 * 5 + 2000);
+    const later = tracePoints(calls);
+    expect(later.length).toBe(513);
+    expect(later[0].x).toBeCloseTo(wholeCurve(4)[0].x, 6);
+    const tip = tipDot(calls);
+    const expected = toCanvas(evaluateTip(PI_CIRCLES, 4, ((9100 + 47000) % 9000) / 9000));
+    expect(tip.x).toBeCloseTo(expected.x, 3);
+    expect(Math.hypot(tip.x - tipAtWrap.x, tip.y - tipAtWrap.y)).toBeGreaterThan(5);
+    engine.destroy();
+  });
+
+  it('clears the trace and draws it again from the start when the slider moves', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    play(env, 9500);
+    engine.setCircles(10);
+    env.step(100);
+    const restarted = tracePoints(calls);
+    expect(restarted.length).toBeGreaterThan(1);
+    expect(restarted.length).toBeLessThan(20);
+    play(env, 9000);
+    expect(tracePoints(calls).length).toBe(513);
+    engine.destroy();
+  });
+
+  it('clears the trace when a shape is loaded', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    play(env, 9500);
+    engine.setShape(PI_POINTS);
+    env.step(100);
+    expect(tracePoints(calls).length).toBeLessThan(20);
+    engine.destroy();
+  });
+
+  it('clears the trace when a guess round starts (back to one circle)', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    play(env, 9500);
+    engine.setCircles(1);
+    env.step(100);
+    expect(tracePoints(calls).length).toBeLessThan(20);
+    engine.destroy();
+  });
+
+  it('shows the whole curve when paused after the first loop, and keeps it on resume', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    play(env, 9500);
+    engine.pause();
+    env.step();
+    expect(tracePoints(calls).length).toBe(513);
+    engine.play();
+    play(env, 300);
+    expect(tracePoints(calls).length).toBe(513);
     engine.destroy();
   });
 
