@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeEnv, fakeCanvas } from '../../shared/engine/fakeEnv';
 import { CANVAS_COLORS, FourierEngine, LOOP_MS } from './engine';
 import type { FourierStats } from './engine';
-import { PI_POINTS } from './math';
+import { PI_POINTS, dft, measureGap, prepareShape } from './math';
 
 function setup(options: { reduced?: boolean; ratio?: number } = {}) {
   const env = new FakeEnv();
@@ -10,10 +10,17 @@ function setup(options: { reduced?: boolean; ratio?: number } = {}) {
   env.ratio = options.ratio ?? 1;
   const { canvas, calls } = fakeCanvas();
   const stats: FourierStats[] = [];
-  const engine = new FourierEngine(canvas, { env, onStats: (s) => stats.push(s) });
+  const statTimes: number[] = [];
+  const engine = new FourierEngine(canvas, {
+    env,
+    onStats: (s) => {
+      stats.push(s);
+      statTimes.push(env.time);
+    },
+  });
   engine.setShape(PI_POINTS);
   engine.start();
-  return { env, canvas, calls, stats, engine };
+  return { env, canvas, calls, stats, statTimes, engine };
 }
 
 function strokeColors(calls: { name: string; args: unknown[] }[]): unknown[] {
@@ -108,15 +115,22 @@ describe('FourierEngine', () => {
   });
 
   it('reports stats at most 4 times a second', () => {
-    const { env, stats, engine } = setup();
+    const { env, stats, statTimes, engine } = setup();
     for (let i = 0; i < 120; i += 1) env.step(16.7); // about 2 seconds
-    const seconds = env.time / 1000;
-    expect(stats.length).toBeGreaterThan(0);
-    expect(stats.length).toBeLessThanOrEqual(Math.ceil(seconds * 4) + 1);
-    // Never every frame.
+    expect(stats.length).toBeGreaterThan(1);
+    // Never every frame, and consecutive reports are at least 250 ms apart.
     expect(stats.length).toBeLessThan(120 / 3);
+    for (let i = 1; i < statTimes.length; i += 1) {
+      expect(statTimes[i] - statTimes[i - 1]).toBeGreaterThanOrEqual(250);
+    }
     const last = stats[stats.length - 1];
+    const target = prepareShape(PI_POINTS);
     expect(last.k).toBe(4);
+    expect(last.gap).toBeCloseTo(measureGap(target, dft(target), 4), 10);
+    expect(last.fps).toBeGreaterThan(55);
+    expect(last.fps).toBeLessThan(65);
+    expect(Number.isFinite(last.frameMs)).toBe(true);
+    expect(last.frameMs).toBeGreaterThanOrEqual(0);
     expect(last.dftMs).toBeGreaterThanOrEqual(0);
     expect(last.pixelRatio).toBe(1);
     engine.destroy();
@@ -148,22 +162,48 @@ describe('FourierEngine', () => {
     env.reduced = true;
     const { canvas, calls } = fakeCanvas(400, 400);
     const engine = new FourierEngine(canvas, { env });
-    // A tall thin shape: top at y=1 (math), bottom at y=-1.
+    // A triangle: apex at the top (math y = 1), wide base at the bottom (y = -1).
     engine.setShape([
-      { x: -0.1, y: -1 },
-      { x: 0.1, y: -1 },
-      { x: 0.1, y: 1 },
-      { x: -0.1, y: 1 },
+      { x: -1, y: -1 },
+      { x: 1, y: -1 },
+      { x: 0, y: 1 },
     ]);
     engine.start();
     env.step();
     const dashStart = calls.findIndex((c) => c.name === 'setLineDash' && (c.args[0] as number[]).length === 2);
-    const target = calls.slice(dashStart).filter((c) => c.name === 'moveTo' || c.name === 'lineTo');
-    const ys = target.slice(0, 256).map((c) => c.args[1] as number);
-    // The prepared shape's top edge (math y = 1) is drawn above the bottom edge (y = -1).
-    expect(Math.min(...ys)).toBeLessThan(200);
-    expect(Math.max(...ys)).toBeGreaterThan(200);
-    expect(Math.min(...ys)).toBeCloseTo(200 - 0.36 * 400, 0);
+    const target = calls
+      .slice(dashStart)
+      .filter((c) => c.name === 'moveTo' || c.name === 'lineTo')
+      .slice(0, 256)
+      .map((c) => ({ x: c.args[0] as number, y: c.args[1] as number }));
+    const top = target.reduce((a, b) => (b.y < a.y ? b : a));
+    const meanY = target.reduce((sum, p) => sum + p.y, 0) / target.length;
+    // The apex (largest math y) is the highest drawn point, at the middle of the width.
+    expect(Math.abs(top.x - 200)).toBeLessThan(8);
+    expect(Math.abs(top.y - (200 - 0.36 * 400))).toBeLessThan(8);
+    // Most of the outline is the wide base, so it sits below the middle of the stage.
+    expect(meanY).toBeGreaterThan(200);
+    engine.destroy();
+  });
+
+  it('draws the first k circles, their arms and the tip dot', () => {
+    const { env, calls, engine } = setup({ reduced: true });
+    const drawn = (k: number): { arcs: number; armSegments: number } => {
+      engine.setCircles(k);
+      const from = calls.length;
+      env.step();
+      const frame = calls.slice(from);
+      const arcs = frame.filter((c) => c.name === 'arc').length;
+      const armsAt = frame.findIndex(
+        (c) => c.name === 'set:strokeStyle' && c.args[0] === CANVAS_COLORS.light.ink,
+      );
+      const arms = frame.slice(armsAt);
+      const end = arms.findIndex((c) => c.name === 'stroke');
+      return { arcs, armSegments: arms.slice(0, end).filter((c) => c.name === 'lineTo').length };
+    };
+    // k circles plus the tip dot; k arm segments (centre to centre, then to the tip).
+    expect(drawn(3)).toEqual({ arcs: 3 + 1, armSegments: 3 });
+    expect(drawn(6)).toEqual({ arcs: 6 + 1, armSegments: 6 });
     engine.destroy();
   });
 
