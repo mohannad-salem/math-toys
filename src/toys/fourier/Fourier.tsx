@@ -229,6 +229,7 @@ export default function Fourier({ theme }: ToyProps) {
         }
         setHint(null);
         setManualLink(null);
+        setRound(null);
         setShape(null);
         setPlaying(true);
       },
@@ -255,7 +256,7 @@ export default function Fourier({ theme }: ToyProps) {
   const copyLink = async () => {
     const engine = engineRef.current;
     if (!engine) return;
-    const link = `${location.href.split('#')[0]}${HASH_PREFIX}${encodeShareState(engine.getShape())}`;
+    const link = `${location.origin}${location.pathname}${HASH_PREFIX}${encodeShareState(engine.getShape())}`;
     let copied = false;
     try {
       await navigator.clipboard.writeText(link);
@@ -291,6 +292,8 @@ export default function Fourier({ theme }: ToyProps) {
   const chooseShape = (id: ShapeId) => {
     stopDrawing();
     setManualLink(null);
+    // Another shape ends the guess round; the π chip keeps it (D-024).
+    if (id !== 'pi') setRound(null);
     setShape(id);
     engineRef.current?.setShape(getPresetShape(id));
   };
