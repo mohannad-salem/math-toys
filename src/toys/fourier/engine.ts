@@ -311,8 +311,16 @@ export class FourierEngine {
   private frame(frame: FrameInfo): void {
     const started = this.env.now();
     if (frame.running) {
-      this.phase = (this.phase + frame.dt / LOOP_MS) % 1;
-      this.extendTrace(this.phase);
+      const advanced = this.phase + frame.dt / LOOP_MS;
+      this.phase = advanced % 1;
+      // Only a real wrap past the end of the loop finishes the curve; frames that land in
+      // the same trace step (60 Hz and faster) or a resume with dt 0 must not.
+      if (advanced >= 1) {
+        this.traceComplete = true;
+        this.trace = [];
+      } else {
+        this.extendTrace(this.phase);
+      }
     }
     this.draw(frame.running);
     const spent = this.env.now() - started;
@@ -333,16 +341,10 @@ export class FourierEngine {
     });
   }
 
-  /** Adds trace points up to loop phase t; once the first loop ends the whole curve is kept. */
+  /** Adds trace points up to loop phase t while the first loop is still being traced. */
   private extendTrace(t: number): void {
     if (this.traceComplete) return;
     const wanted = Math.floor(t * TRACE_STEPS);
-    if (wanted < this.traceIndex) {
-      // The loop wrapped: the curve is finished and stays, so later loops add nothing.
-      this.traceComplete = true;
-      this.trace = [];
-      return;
-    }
     while (this.traceIndex <= wanted) {
       this.trace.push(evaluateTip(this.circles, this.k, this.traceIndex / TRACE_STEPS));
       this.traceIndex += 1;

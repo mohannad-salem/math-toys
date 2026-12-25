@@ -338,6 +338,67 @@ describe('FourierEngine', () => {
     engine.destroy();
   });
 
+  for (const hz of [30, 60, 144]) {
+    const dt = 1000 / hz;
+    const upTo = (env: FakeEnv, ms: number): void => {
+      for (let t = 0; t < ms; t += dt) env.step(dt);
+    };
+
+    it(`traces the first loop over 9 seconds at ${hz} Hz, then keeps the whole curve`, () => {
+      const { env, calls, engine } = setup();
+      env.step();
+      upTo(env, 4500);
+      const mid = tracePoints(calls).length;
+      expect(mid).toBeGreaterThan(200);
+      expect(mid).toBeLessThan(300);
+      upTo(env, 4600);
+      expect(tracePoints(calls).length).toBe(513);
+      upTo(env, 20000);
+      expect(tracePoints(calls).length).toBe(513);
+      engine.destroy();
+    });
+
+    it(`traces again from the start after a slider move, a new shape and a guess round at ${hz} Hz`, () => {
+      const { env, calls, engine } = setup();
+      env.step();
+      upTo(env, 9500);
+      const changes: [string, () => void][] = [
+        ['slider', () => engine.setCircles(10)],
+        ['shape', () => engine.setShape(PI_POINTS)],
+        ['guess round', () => engine.setCircles(1)],
+      ];
+      for (const [name, change] of changes) {
+        change();
+        env.step(dt);
+        upTo(env, 4500);
+        const mid = tracePoints(calls).length;
+        expect(mid, name).toBeGreaterThan(200);
+        expect(mid, name).toBeLessThan(300);
+        upTo(env, 4700);
+        expect(tracePoints(calls).length, name).toBe(513);
+      }
+      engine.destroy();
+    });
+
+    it(`keeps the part traced so far after pausing and resuming mid-loop at ${hz} Hz`, () => {
+      const { env, calls, engine } = setup();
+      env.step();
+      upTo(env, 3000);
+      engine.pause();
+      env.step();
+      expect(tracePoints(calls).length).toBe(513);
+      engine.play();
+      env.step(0);
+      env.step(dt);
+      const resumed = tracePoints(calls).length;
+      expect(resumed).toBeGreaterThan(100);
+      expect(resumed).toBeLessThan(250);
+      upTo(env, 6200);
+      expect(tracePoints(calls).length).toBe(513);
+      engine.destroy();
+    });
+  }
+
   it('moves the tip along the curve while playing', () => {
     const { env, calls, engine } = setup();
     env.step();
