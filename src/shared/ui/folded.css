@@ -1,0 +1,38 @@
+.folded {
+  border-top: 2px solid var(--line);
+  padding-top: 6px;
+}
+
+.folded > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  font: 800 20px/1.1 var(--font-head);
+  letter-spacing: -0.01em;
+}
+
+.folded > summary::-webkit-details-marker {
+  display: none;
+}
+
+.folded > summary::after {
+  content: '+';
+  font: 400 30px/1 var(--font-head);
+}
+
+.folded[open] > summary::after {
+  content: '–';
+}
+
+.folded--drawer {
+  background: var(--surface);
+  padding: 6px var(--space-4) var(--space-4);
+  border-top: 3px solid var(--line);
+}
+
+.folded p:not(.cs-why) {
+  margin: 0 0 10px;
+}

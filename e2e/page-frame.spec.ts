@@ -61,7 +61,7 @@ test.describe('page content', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+    await expect(page.locator('canvas')).toBeVisible();
     const controls = page.locator('a[href], button');
     const count = await controls.count();
     expect(count).toBeGreaterThanOrEqual(4);
@@ -189,7 +189,7 @@ test.describe('layout', () => {
   test('one column below 760 px, two from 760 px (criterion 6)', async ({ page }) => {
     await page.setViewportSize({ width: 759, height: 900 });
     await page.goto('/');
-    await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+    await expect(page.locator('canvas')).toBeVisible();
     expect(await columns(page)).toBe(1);
     await page.setViewportSize({ width: 760, height: 900 });
     expect(await columns(page)).toBe(2);
@@ -201,7 +201,7 @@ test.describe('layout', () => {
     test(`no sideways scrolling at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+      await expect(page.locator('canvas')).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
@@ -217,7 +217,7 @@ test.describe('loading the Fourier code (criteria 7 and 8)', () => {
       if (request.url().endsWith('.js')) files.push(new URL(request.url()).pathname);
     });
     await page.goto('/');
-    await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+    await expect(page.locator('canvas')).toBeVisible();
     expect(files.some((f) => FOURIER_FILE.test(f))).toBe(true);
     expect(files.filter((f) => !FOURIER_FILE.test(f))).toHaveLength(1);
   });
@@ -240,17 +240,21 @@ test.describe('loading the Fourier code (criteria 7 and 8)', () => {
     await expect(page.getByText(FAILED)).toHaveCount(0);
 
     release();
-    await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+    await expect(page.locator('canvas')).toBeVisible();
     await expect(page.getByText(LOADING)).toHaveCount(0);
   });
 
   test('shows the failed state when the file is blocked, and Try again loads it', async ({
     page,
   }) => {
-    let requests = 0;
+    // The file fails until the visitor presses Try again. (Vite also preloads it with a link,
+    // so more than one request can fail before the retry.)
+    let blocked = true;
+    let requestsAfterRetry = 0;
     await page.route(FOURIER_FILE, (route) => {
-      requests += 1;
-      return requests === 1 ? route.abort() : route.continue();
+      if (blocked) return route.abort();
+      requestsAfterRetry += 1;
+      return route.continue();
     });
     await page.goto('/');
 
@@ -262,10 +266,11 @@ test.describe('loading the Fourier code (criteria 7 and 8)', () => {
     await expect(retry).toHaveCSS('background-color', 'rgb(17, 17, 17)');
     await expect(retry).toHaveCSS('color', 'rgb(250, 250, 246)');
 
+    blocked = false;
     await retry.click();
-    await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+    await expect(page.locator('canvas')).toBeVisible();
     await expect(page.getByText(FAILED)).toHaveCount(0);
-    expect(requests).toBe(2);
+    expect(requestsAfterRetry).toBeGreaterThanOrEqual(1);
   });
 
   test('stays on the failed state, with Try again, while the file keeps failing', async ({
@@ -285,7 +290,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('loaded page has zero errors', async ({ page }) => {
       await page.goto('/');
-      await expect(page.getByTestId('fourier-placeholder')).toBeVisible();
+      await expect(page.locator('canvas')).toBeVisible();
       await expectNoAxeErrors(page);
     });
 

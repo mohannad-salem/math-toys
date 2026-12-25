@@ -170,3 +170,49 @@
     margin-left: 0;
   }
 }
+
+/* Toy colours: shared pieces (chips, slider, meter) read the current toy's colours from these. */
+.toy--fourier {
+  --toy: var(--fourier);
+  --toy-text: var(--fourier-text);
+  --toy-pressed-fill: var(--fourier-pressed-fill);
+  --toy-pressed-text: var(--fourier-pressed-text);
+}
+
+/* Exhibit header: big number, title and wall label */
+.toy-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) 18px;
+  align-items: end;
+  margin-bottom: 22px;
+}
+
+.toy-num {
+  grid-row: span 2;
+  font: 900 clamp(84px, 17vw, 168px) / 0.8 var(--font-head);
+  font-stretch: 62%;
+  letter-spacing: -0.02em;
+  color: var(--toy);
+}
+
+.toy-head h2 {
+  margin: 0;
+  font: 800 clamp(28px, 4.6vw, 44px) / 1 var(--font-head);
+  font-stretch: 100%;
+  letter-spacing: -0.02em;
+}
+
+.toy-label {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--toy);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.toy-label b {
+  color: var(--ink);
+  font-weight: 600;
+}

@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import type { Theme } from './theme';
 
-export type ToyModule = { default: ComponentType };
+/** What the page gives every toy. The toy's engine follows the page theme. */
+export interface ToyProps {
+  theme: Theme;
+}
+
+export type ToyModule = { default: ComponentType<ToyProps> };
 
 export type ToyLoad =
-  { status: 'loading' } | { status: 'ready'; Toy: ComponentType } | { status: 'failed' };
+  | { status: 'loading' }
+  | { status: 'ready'; Toy: ComponentType<ToyProps> }
+  | { status: 'failed' };
 
 /**
  * Loads a toy's code as its own file, after the page frame (D-011). Every toy shares these
