@@ -25,6 +25,8 @@ const SHAPE_CHIPS: readonly { id: ShapeId; label: string }[] = [
   { id: 'heart', label: 'Heart' },
 ];
 
+/** The slider's track: its first half covers 1 to this many circles (D-028). */
+const SLIDER_MID = 32;
 const HASH_PREFIX = '#fourier=';
 const COPY_LABEL_MS = 2000;
 
@@ -181,7 +183,7 @@ export default function Fourier({ theme }: ToyProps) {
       setShape(points ? null : 'pi');
       engine.setShape(points ?? getPresetShape('pi'));
       setK(DEFAULT_CIRCLES);
-      engine.setCircles(DEFAULT_CIRCLES);
+      engine.setCircles(DEFAULT_CIRCLES, { restartTrace: true });
       const play = !prefersReducedMotion();
       if (play) engine.play();
       else engine.pause();
@@ -283,7 +285,7 @@ export default function Fourier({ theme }: ToyProps) {
     setShape('pi');
     engine.setShape(getPresetShape('pi'));
     setK(1);
-    engine.setCircles(1);
+    engine.setCircles(1, { restartTrace: true });
     engine.play();
     setPlaying(true);
     setRound({ guess: range, revealed: false });
@@ -320,7 +322,14 @@ export default function Fourier({ theme }: ToyProps) {
           <Button variant="main" onClick={togglePlaying}>
             {playing ? 'Pause' : 'Play'}
           </Button>
-          <Slider label="Circles" value={k} min={1} max={SAMPLE_COUNT} onChange={changeCircles} />
+          <Slider
+            label="Circles"
+            value={k}
+            min={1}
+            max={SAMPLE_COUNT}
+            midValue={SLIDER_MID}
+            onChange={changeCircles}
+          />
           <div className="shapes" role="group" aria-label="Shape">
             {SHAPE_CHIPS.map((chip) => (
               <Chip

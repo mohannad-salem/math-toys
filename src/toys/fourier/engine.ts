@@ -90,6 +90,7 @@ export class FourierEngine {
   private k: number;
   private dftMs = 0;
   private gap = 0;
+  private gapStale = false;
   private pixelRatio = 1;
   private width = 0;
   private height = 0;
@@ -158,11 +159,24 @@ export class FourierEngine {
     return this.target;
   }
 
-  /** Uses the first k circles. Clears the old trace and redraws on the next frame. */
-  setCircles(k: number): void {
+  /**
+   * Uses the first k circles. The whole curve for the new k shows on the next frame and the
+   * circles keep running along it (D-027). A shape that has just loaded and a guess round that
+   * has just started pass restartTrace, to draw the curve again from the start.
+   */
+  setCircles(k: number, options: { restartTrace?: boolean } = {}): void {
     const max = Math.max(1, this.circles.length || SAMPLE_COUNT);
-    this.k = Math.min(max, Math.max(1, Math.round(k)));
-    this.restartTrace();
+    const next = Math.min(max, Math.max(1, Math.round(k)));
+    if (options.restartTrace) {
+      this.k = next;
+      this.restartTrace();
+    } else if (next !== this.k) {
+      this.k = next;
+      // The loop position stays; only the curve is worked out again, once, on the next frame.
+      this.traceComplete = true;
+      this.trace = [];
+      this.fullTrace = null;
+    }
     this.updateGap();
     this.lifecycle.invalidate();
   }
@@ -296,8 +310,9 @@ export class FourierEngine {
     this.fullTrace = null;
   }
 
+  /** The gap is worked out on the next frame, so a fast drag pays for it once per frame. */
   private updateGap(): void {
-    this.gap = this.target.length > 0 ? measureGap(this.target, this.circles, this.k) : 0;
+    this.gapStale = true;
   }
 
   private resize(): void {
@@ -310,6 +325,10 @@ export class FourierEngine {
 
   private frame(frame: FrameInfo): void {
     const started = this.env.now();
+    if (this.gapStale) {
+      this.gapStale = false;
+      this.gap = this.target.length > 0 ? measureGap(this.target, this.circles, this.k) : 0;
+    }
     if (frame.running) {
       const advanced = this.phase + frame.dt / LOOP_MS;
       this.phase = advanced % 1;

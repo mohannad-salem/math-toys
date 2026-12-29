@@ -2,6 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trackScale } from '../../shared/ui/trackScale';
 import Fourier from './Fourier';
 import { FourierEngine } from './engine';
 import {
@@ -133,9 +134,10 @@ describe('Fourier exhibit: stage and controls', () => {
     mount();
     expect(button('Pause')).toBeTruthy();
     const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
-    expect(slider.min).toBe('1');
-    expect(slider.max).toBe('256');
-    expect(slider.value).toBe('4');
+    expect(slider.getAttribute('aria-valuemin')).toBe('1');
+    expect(slider.getAttribute('aria-valuemax')).toBe('256');
+    expect(slider.getAttribute('aria-valuenow')).toBe('4');
+    expect(slider.getAttribute('aria-valuetext')).toBe('4');
     expect(slider.closest('label')?.textContent).toBe('Circles 4 / 256');
     expect(button('π').getAttribute('aria-pressed')).toBe('true');
     expect(button('Star').getAttribute('aria-pressed')).toBe('false');
@@ -164,7 +166,7 @@ describe('Fourier exhibit: stage and controls', () => {
     const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      setter?.call(slider, '37');
+      setter?.call(slider, String(trackScale(1, 256, 32).toPosition(37)));
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     });
     expect(slider.closest('label')?.textContent).toBe('Circles 37 / 256');
@@ -344,7 +346,7 @@ describe('Fourier exhibit: predict prompt (criteria 18, 19)', () => {
     const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      setter?.call(slider, String(value));
+      setter?.call(slider, String(trackScale(1, 256, 32).toPosition(value)));
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
@@ -442,7 +444,7 @@ describe('Fourier exhibit: a new shape ends the guess round (D-024)', () => {
     const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      setter?.call(slider, String(value));
+      setter?.call(slider, String(trackScale(1, 256, 32).toPosition(value)));
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
@@ -531,7 +533,7 @@ describe('Fourier exhibit: share link', () => {
     expect(button('π').getAttribute('aria-pressed')).toBe('false');
     expect(button('Heart').getAttribute('aria-pressed')).toBe('false');
     expect(button('Pause')).toBeTruthy();
-    expect((container.querySelector('input[type="range"]') as HTMLInputElement).value).toBe('4');
+    expect((container.querySelector('input[type="range"]') as HTMLInputElement).getAttribute('aria-valuenow')).toBe('4');
     expect(scroll).toHaveBeenCalledTimes(1);
     expect(scroll).toHaveBeenCalledWith({ behavior: 'instant' });
     unmount();
@@ -661,7 +663,7 @@ describe('Fourier exhibit: share link', () => {
     expect(setShape.mock.calls.at(-1)?.[0]).toEqual(decodeShareState(heartLink));
     expect(button('π').getAttribute('aria-pressed')).toBe('false');
     expect(button('Pause')).toBeTruthy();
-    expect((container.querySelector('input[type="range"]') as HTMLInputElement).value).toBe('4');
+    expect((container.querySelector('input[type="range"]') as HTMLInputElement).getAttribute('aria-valuenow')).toBe('4');
     expect(scroll).toHaveBeenLastCalledWith({ behavior: 'instant' });
     // A good link clears the guess: no chip pressed, no reply.
     expect(pressedGuesses()).toHaveLength(0);

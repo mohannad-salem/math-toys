@@ -9,7 +9,15 @@
   color: var(--muted);
 }
 
+.range-label {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The width is fixed in the component, so a value of 1, 2 or 3 digits takes the same room. */
 .range b {
+  display: inline-block;
+  text-align: right;
   color: var(--ink);
   font: 500 16px var(--font-mono);
 }

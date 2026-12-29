@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeEnv, fakeCanvas } from '../../shared/engine/fakeEnv';
 import { CANVAS_COLORS, FourierEngine, LOOP_MS } from './engine';
 import type { FourierStats } from './engine';
+import * as math from './math';
 import { PI_POINTS, dft, evaluateTip, measureGap, prepareShape } from './math';
 
 function setup(options: { reduced?: boolean; ratio?: number } = {}) {
@@ -123,20 +124,16 @@ describe('FourierEngine', () => {
     expect(countTraceLines()).toBe(512);
   });
 
-  it('clears the trace on setCircles', () => {
+  it('shows the whole curve for the new k on the next frame after setCircles, mid-loop', () => {
     const { env, calls, engine } = setup();
     env.step();
     env.step(LOOP_MS / 2);
-    const idx = calls.length;
     engine.setCircles(30);
     env.step(1);
-    const traceStart = calls
-      .slice(idx)
-      .map((c) => (c.name === 'set:lineWidth' ? c.args[0] : null))
-      .indexOf(3.2);
-    const lines = calls.slice(idx).slice(traceStart).filter((c) => c.name === 'lineTo').length;
-    // Only the first point or two of the new trace exist, not the half loop drawn before.
-    expect(lines).toBeLessThan(5);
+    const points = tracePoints(calls);
+    expect(points.length).toBe(513);
+    const expected = wholeCurve(30);
+    expect(points[100].x).toBeCloseTo(expected[100].x, 3);
     engine.destroy();
   });
 
@@ -291,17 +288,40 @@ describe('FourierEngine', () => {
     engine.destroy();
   });
 
-  it('clears the trace and draws it again from the start when the slider moves', () => {
+  it('keeps the whole curve while the slider moves, and the circles keep running along it', () => {
     const { env, calls, engine } = setup();
     env.step();
     play(env, 9500);
+    const before = tipDot(calls);
     engine.setCircles(10);
     env.step(100);
-    const restarted = tracePoints(calls);
-    expect(restarted.length).toBeGreaterThan(1);
-    expect(restarted.length).toBeLessThan(20);
-    play(env, 9000);
     expect(tracePoints(calls).length).toBe(513);
+    play(env, 4000);
+    expect(tracePoints(calls).length).toBe(513);
+    // The circles went on running: the tip moved along the curve, it did not start again.
+    const after = tipDot(calls);
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(5);
+    engine.destroy();
+  });
+
+  it('works the whole curve out once per k, not once per frame (criterion 6)', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    engine.setCircles(10);
+    env.step(16);
+    const first = tracePoints(calls);
+    env.step(16);
+    // The same array of points is drawn again: nothing was worked out a second time.
+    expect(tracePoints(calls)).toEqual(first);
+    // Several moves between two frames cost one curve.
+    const spy = vi.spyOn(math, 'evaluateTip');
+    for (const k of [11, 12, 13, 14, 15]) engine.setCircles(k);
+    env.step(16);
+    const wholeCurvePoints = 513;
+    const tipEvaluations = spy.mock.calls.length;
+    spy.mockRestore();
+    // One curve of 513 points for the last k, never five.
+    expect(tipEvaluations).toBe(wholeCurvePoints);
     engine.destroy();
   });
 
@@ -319,7 +339,7 @@ describe('FourierEngine', () => {
     const { env, calls, engine } = setup();
     env.step();
     play(env, 9500);
-    engine.setCircles(1);
+    engine.setCircles(1, { restartTrace: true });
     env.step(100);
     expect(tracePoints(calls).length).toBeLessThan(20);
     engine.destroy();
@@ -358,14 +378,13 @@ describe('FourierEngine', () => {
       engine.destroy();
     });
 
-    it(`traces again from the start after a slider move, a new shape and a guess round at ${hz} Hz`, () => {
+    it(`traces again from the start after a new shape and a guess round at ${hz} Hz`, () => {
       const { env, calls, engine } = setup();
       env.step();
       upTo(env, 9500);
       const changes: [string, () => void][] = [
-        ['slider', () => engine.setCircles(10)],
         ['shape', () => engine.setShape(PI_POINTS)],
-        ['guess round', () => engine.setCircles(1)],
+        ['guess round', () => engine.setCircles(1, { restartTrace: true })],
       ];
       for (const [name, change] of changes) {
         change();
