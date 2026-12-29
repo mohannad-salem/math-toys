@@ -66,10 +66,10 @@ a { color:var(--accent); } :focus-visible { outline:3px solid #2b50d8; outline-o
     <div class="grid">
       <div class="card"><h3>Page frame</h3><span class="where">src/App.tsx, src/page/</span><p>The header, the list of toys, the intro and the footer, written in React. It lists only toys that are built, so today it shows one.</p></div>
       <div class="card"><h3>Toy loader</h3><span class="where">src/page/useToyLoader.ts</span><p>Fetches a toy's code as its own file, and shows a loading or failed message meanwhile.</p></div>
-      <div class="card"><h3>Fourier: math</h3><span class="where">src/toys/fourier/math.ts, shapes.ts</span><p>Pure functions: values in, values out, no screen. The shapes, the circles, the guess and the share link are all worked out here.</p></div>
+      <div class="card"><h3>Fourier: math</h3><span class="where">src/toys/fourier/math.ts, shapes.ts</span><p>Pure functions: values in, values out, no screen. The shapes, the circles, the answer to each guess and the share link are all worked out here.</p></div>
       <div class="card"><h3>Fourier: engine</h3><span class="where">src/toys/fourier/engine.ts</span><p>A plain TypeScript class that owns the canvas and draws each frame. It never uses React.</p></div>
       <div class="card"><h3>Fourier: controls</h3><span class="where">src/toys/fourier/Fourier.tsx, Predict.tsx</span><p>The React buttons, slider, guess and notes. They tell the engine what changed, and never draw on the canvas.</p></div>
-      <div class="card"><h3>Shared code</h3><span class="where">src/shared/</span><p>For every toy to use: the start, pause and clean-up rules for engines, the buttons and drawers, and the design colours.</p></div>
+      <div class="card"><h3>Shared code</h3><span class="where">src/shared/</span><p>For every toy to use: the start, pause and clean-up rules for engines, the buttons, slider and drawers, and the design colours.</p></div>
       <div class="card"><h3>Checks</h3><span class="where">GitHub Actions: CI</span><p>Lint, type check, unit tests, a size limit, and browser tests with axe accessibility checks on every pull request.</p></div>
       <div class="card"><h3>Hosting (planned)</h3><span class="where">Cloudflare Workers, static assets</span><p>The site is not online yet. The plan: Cloudflare serves the built files, deployed from our own CI with a token limited to this site.</p></div>
     </div>
@@ -80,8 +80,9 @@ a { color:var(--accent); } :focus-visible { outline:3px solid #2b50d8; outline-o
     <ol class="steps">
       <li>Watch the circles draw a rough π. It starts with 4 circles.</li>
       <li>Answer the "Predict" question: how many circles does a clear π take? Pick a range. The slider goes back to 1.</li>
-      <li>Drag the slider up until the π looks clear. The page then tells you if your guess was right.</li>
-      <li>Try Star or Heart, or press "Draw your own" and draw one loop on the stage.</li>
+      <li>Drag the slider up. At each number you see the whole curve at once, so watch for the moment the π looks clear. When you reach it, the page tells you if your guess was right.</li>
+      <li>Try Star or Heart. Each has its own question and its own answer.</li>
+      <li>Press "Draw your own" and draw one loop on the stage. Your own drawing has no guess.</li>
       <li>Press "Copy link" to share your shape.</li>
       <li>Read "What's going on". Open "Go deeper" for the math, and "CS under the hood" for live speed numbers.</li>
     </ol>
@@ -97,7 +98,7 @@ flowchart TD
   T --> UI["Fourier.tsx: controls, React"]
   L["Share link after the #"] --> UI
   UI -->|"shape, circles, play, pause"| E["engine.ts: canvas and loop"]
-  UI -->|"read and write links"| M["math.ts: pure functions"]
+  UI -->|"links, guess answers"| M["math.ts: pure functions"]
   E -->|"circles, tip, gap"| M
   E -->|"stats, 4 times a second at most"| CS["CS under the hood drawer"]
 </pre></div>
@@ -121,7 +122,8 @@ flowchart TD
         <tr><td>Engine<br><code>engine.ts</code></td><td>Owns the canvas and the animation. Remembers fast things: where the circles are right now.</td><td>Uses React.</td></tr>
         <tr><td>Math<br><code>math.ts</code></td><td>Answers questions: which circles make this shape? Where is the tip now?</td><td>Touches the page, the canvas or the browser.</td></tr>
       </tbody></table></div>
-    <p>Follow one slider move to 20. The slider calls <code>changeCircles(20)</code> in <code>Fourier.tsx</code>, which updates the label and calls <code>engine.setCircles(20)</code>. The engine clears the old curve and, on the next frame, asks <code>evaluateEpicycles</code> in <code>math.ts</code> where the 20 circles are. Then it draws them.</p>
+    <p>Follow one slider move to 20. The slider calls <code>changeCircles(20)</code> in <code>Fourier.tsx</code>, which updates the label and calls <code>engine.setCircles(20)</code>. On the next frame, the engine asks <code>math.ts</code> two things. <code>evaluateTip</code> gives the points of the whole curve for 20 circles, and <code>evaluateEpicycles</code> says where the 20 circles are right now. Then it draws both.</p>
+    <p>So the whole curve changes with your drag, and the circles keep running along it from where they were (decision D-027). The engine keeps the finished curve and works it out again only when the number changes, not on every frame.</p>
     <p>Why split it? React is good at buttons, but sending 60 pictures a second through it would be wasted work. And math that never touches the screen can be tested with plain numbers.</p>
   </section>
 
@@ -137,18 +139,21 @@ flowchart TD
     <p>The browser calls the engine just before it repaints the screen, often 60 times a second. This is <code>requestAnimationFrame</code>. On each call the engine:</p>
     <ol class="steps">
       <li>Looks at how much time has passed, and moves that far along a 9-second loop. It counts time, not frames, so the speed is the same on every screen.</li>
-      <li>Wipes the canvas and draws the dashed target shape, the circles, the arms joining them, the curve so far, and a dot at the tip.</li>
+      <li>Wipes the canvas and draws the dashed target shape, the circles, the arms joining them, the curve, and a dot at the tip. The curve grows during the first loop. After that loop, or once you move the slider, the whole curve is shown.</li>
       <li>Asks the browser for the next frame.</li>
     </ol>
     <p>The clever part is what it does not do. The engine stops asking for frames when nobody is watching:</p>
     <div class="panel"><table><thead><tr><th>When</th><th>What happens</th></tr></thead>
       <tbody>
-        <tr><td>You press Pause</td><td>It draws one last picture, with the whole curve, then stops. Later changes, such as a slider move, ask for one new picture each.</td></tr>
+        <tr><td>You press Pause</td><td>It draws one last picture, with the whole curve, then stops. A slider move then asks for one new picture. A switch to another shape asks for pictures only until its short fade is over.</td></tr>
         <tr><td>The canvas is scrolled off screen, or the tab is hidden</td><td>It stops, and carries on from the same place when you come back.</td></tr>
-        <tr><td>The device asks for reduced motion</td><td>It starts paused, with the finished curve on show. Play still works.</td></tr>
+        <tr><td>The device asks for reduced motion</td><td>It starts paused, with the finished curve on show, and shapes switch with no fade. Play still works.</td></tr>
         <tr><td>The toy is removed from the page</td><td>It cancels everything: frames, timers and listeners. A test checks that nothing is left running.</td></tr>
       </tbody></table></div>
     <p>These rules live once, in <code>src/shared/engine/lifecycle.ts</code>, ready for the next toys. The engine also sends its numbers to the "CS under the hood" drawer at most 4 times a second, because nobody can read 60 updates a second.</p>
+    <h3>How one shape fades into the next</h3>
+    <p>When you pick another shape, the old one fades out while the new one fades in (decision D-026). There is no special "fade" command. For 250 milliseconds, the engine draws two pictures in every frame, one on top of the other, with opposite transparency. A quarter of the way through, the old shape is drawn at 75% strength and the new one at 25%. Halfway, both are at 50%.</p>
+    <p>The strength is one canvas setting, <code>globalAlpha</code>: 1 is solid, 0 is invisible. The engine keeps a copy of the old picture for this, and drops it when the time is up. If you drew the new shape yourself, your own stroke is what fades out.</p>
   </section>
 
   <section><span class="eyebrow">A real bug</span><h2>The curve that finished too early</h2>
@@ -158,11 +163,33 @@ flowchart TD
     <p>The lesson: a test with big, tidy time steps can't see this bug. The engine tests now also run at 30, 60 and 144 frames a second.</p>
   </section>
 
-  <section><span class="eyebrow">The guess</span><h2>How the page knows the answer is 14</h2>
-    <p>"Clear" sounds like an opinion, so the code turns it into a number. <code>measureGap</code> compares the curve from the first k circles with the real π at 256 moments, and takes the average distance between them, as a share of the π's size.</p>
-    <p>Then <code>findClearAt</code> tries 1 circle, 2 circles, 3 circles and so on, and stops at the first count whose gap is under 2.5%. For our π that is <strong>14</strong>. So "9–25" is the right range, and "1–8" and "26–256" are not.</p>
-    <p>The 2.5% line (<code>CLEAR_THRESHOLD</code> in <code>math.ts</code>) is a choice made by people, not a law of math. Move it and the answer can move too. A unit test pins the 14 and checks that exactly one range holds it, so nobody can change one without noticing the other.</p>
-    <p>The question is about the π, so loading another shape ends the round (decision D-024). Before that rule, moving the slider on a star could say "The π became clear".</p>
+  <section><span class="eyebrow">The slider</span><h2>How small numbers get more room</h2>
+    <p>The slider goes from 1 to 256 circles, but the exciting part is at the start: the star is clear at 4 circles, the heart at 7 and the π at 14. On an evenly spaced slider, those numbers were squeezed into the first few pixels, and moving one pixel could jump 3 circles.</p>
+    <p>So the track is split in two (decision D-028). The left half covers 1 to 32, and the right half covers 32 to 256. Each number on the left gets about seven times as much room as a number on the right.</p>
+    <p>Inside the code, the slider doesn't hold a number of circles. It holds a position from 0 to 1,000, and <code>trackScale.ts</code> turns that position into circles, and back. Position 100 means 7 circles, 500 means 32, and 750 means 144.</p>
+    <p>That needs care in two places. An arrow key would normally move one <em>position</em>, so <code>Slider.tsx</code> handles the keys itself and moves one <em>circle</em>. And a screen reader would read out the position, so the slider tells it the real number of circles.</p>
+  </section>
+
+  <section><span class="eyebrow">Another real bug</span><h2>The slider that slid away</h2>
+    <p>Drag a slider slowly to the right and its number can only go up. Ours went 8, 9, 10, 1, 13, 1, 15.</p>
+    <p>The number is written to the left of the slider: "Circles 9 / 256". When 9 became 10, the text grew from one digit to two and pushed the whole slider sideways. The pointer had not moved, but the slider under it had, so the same spot now meant 1 circle. "1" is one digit again, so the slider jumped back, and the same thing happened on the next move.</p>
+    <p>No automated test and no review caught it. Mohannad found it by dragging the slider himself, in his hand test. The fix is small: the number now sits in a box with a fixed width, wide enough for three digits, so the slider stays where it is.</p>
+    <p>The lesson: a change in how something <em>looks</em> can break how it <em>works</em>. And once a person finds a bug, teach a test to find it too. A browser test now drags the slider one pixel at a time, at desktop and phone width. It fails if the number ever goes down or the slider moves.</p>
+  </section>
+
+  <section><span class="eyebrow">The guess</span><h2>How the page knows the answer</h2>
+    <p>"Clear" sounds like an opinion, so the code turns it into a number. <code>measureGap</code> compares the curve from the first k circles with the real shape at 256 moments, and takes the average distance between them, as a share of the shape's size.</p>
+    <p>Then <code>findClearAt</code> tries 1 circle, 2 circles, 3 circles and so on, and stops at the first count whose gap is under 2.5%. The code does this for each of the three shapes and keeps the answers in <code>CLEAR_AT</code>. Nobody types them in.</p>
+    <div class="panel"><table><thead><tr><th>Shape</th><th>Clear at</th><th>Right range</th></tr></thead>
+      <tbody>
+        <tr><td>Star</td><td>4 circles</td><td>1–8</td></tr>
+        <tr><td>Heart</td><td>7 circles</td><td>1–8</td></tr>
+        <tr><td>π</td><td>14 circles</td><td>9–25</td></tr>
+        <tr><td>Your own drawing</td><td colspan="2">No guess. The answer was nearly always 1–8, too easy to be a real guess (decision D-025).</td></tr>
+      </tbody></table></div>
+    <p>The 2.5% line (<code>CLEAR_THRESHOLD</code> in <code>math.ts</code>) is a choice made by people, not a law of math. Mohannad looked at all three shapes at these counts and agreed they look clear (decision D-029). Move the line and the answers can move too. A unit test pins 4, 7 and 14 and checks that exactly one range holds each, so nobody can change one without noticing the other.</p>
+    <p>The question is about the shape on the stage, so loading another shape ends the round (decision D-024), and the question changes to the new shape. Before that rule, when the page asked only about the π, moving the slider on a star could say "The π became clear".</p>
+    <p>For your own drawing the question is hidden, but its space stays empty instead of closing up. That way the stage never jumps.</p>
   </section>
 
   <section><span class="eyebrow">Sharing</span><h2>How a drawing fits in a link</h2>
@@ -179,13 +206,13 @@ flowchart TD
   <section><span class="eyebrow">Checking it</span><h2>How the work is tested</h2>
     <div class="panel"><table><thead><tr><th>Kind of test</th><th>What it proves</th><th>Where</th></tr></thead>
       <tbody>
-        <tr><td>Math tests</td><td>Known shapes give the right points, circles, gap and link. Broken links are refused.</td><td><code>math.test.ts</code></td></tr>
-        <tr><td>Engine tests</td><td>The right things are drawn at the right time. They use a pretend browser whose clock the test moves by hand, so 9 seconds pass in an instant.</td><td><code>engine.test.ts</code>, <code>lifecycle.test.ts</code></td></tr>
-        <tr><td>Control tests</td><td>Buttons, slider, guess and link behave, without opening a browser.</td><td><code>Fourier.test.tsx</code></td></tr>
-        <tr><td>Browser tests</td><td>The built site works in a real Chromium browser, in light and dark, down to 320 pixels wide, even when the toy's file is blocked. axe looks for accessibility errors.</td><td><code>e2e/</code></td></tr>
+        <tr><td>Math tests</td><td>Known shapes give the right points, circles, gap, guess answer and link. Broken links are refused.</td><td><code>math.test.ts</code></td></tr>
+        <tr><td>Engine tests</td><td>The right things are drawn at the right time, such as the whole curve after a slider move, and the fade. They use a pretend browser whose clock the test moves by hand, so 9 seconds pass in an instant.</td><td><code>engine.test.ts</code>, <code>lifecycle.test.ts</code></td></tr>
+        <tr><td>Control tests</td><td>Buttons, slider, link and the guess for each shape behave, without opening a browser. The split track can reach every number from 1 to 256.</td><td><code>Fourier.test.tsx</code>, <code>Slider.test.tsx</code></td></tr>
+        <tr><td>Browser tests</td><td>The built site works in a real Chromium browser, in light and dark, down to 320 pixels wide, even when the toy's file is blocked. A slow drag never makes the slider jump, and the stage stays still through every guess. axe looks for accessibility errors.</td><td><code>e2e/</code></td></tr>
         <tr><td>Size check</td><td>The first download stays under 150 KB.</td><td><code>scripts/check-budget.ts</code></td></tr>
       </tbody></table></div>
-    <p>CI (GitHub's computers) runs all of these on every pull request, after lint and the type check. Two checks stay by hand, before each deploy: the Lighthouse scores, and a smooth 60 frames a second with the processor slowed down 4 times.</p>
+    <p>CI (GitHub's computers) runs all of these on every pull request, after lint and the type check. Two checks stay by hand, before each deploy: the Lighthouse scores, and a smooth 60 frames a second with the processor slowed down 4 times. Trying the toy by hand matters too: that is how the slider bug was found.</p>
   </section>
 
   <section><span class="eyebrow">Try it</span><h2>Run it yourself</h2>
@@ -208,7 +235,7 @@ flowchart TD
         <tr><td><code>index.html</code>, <code>src/main.tsx</code></td><td>Where the page starts: the theme script, then the fonts, styles and React.</td></tr>
         <tr><td><code>src/page/</code></td><td>The page frame: header, intro, footer, theme switch, the Fourier section and the toy loader.</td></tr>
         <tr><td><code>src/toys/fourier/</code></td><td>The one toy so far: <code>math.ts</code>, <code>shapes.ts</code>, <code>engine.ts</code>, <code>Fourier.tsx</code> and <code>Predict.tsx</code>. Each new toy gets its own folder.</td></tr>
-        <tr><td><code>src/shared/</code></td><td><code>engine/</code> (the start, pause and clean-up rules), <code>ui/</code> (button, chip, slider, folded sections) and <code>styles/</code> (the design colours).</td></tr>
+        <tr><td><code>src/shared/</code></td><td><code>engine/</code> (the start, pause and clean-up rules), <code>ui/</code> (button, chip, folded sections, and the slider with its split track in <code>trackScale.ts</code>) and <code>styles/</code> (the design colours).</td></tr>
         <tr><td><code>*.test.ts</code>, <code>*.test.tsx</code></td><td>Unit tests, next to the file they test.</td></tr>
         <tr><td><code>e2e/</code></td><td>Browser tests: one file for the page frame, one for Fourier.</td></tr>
         <tr><td><code>scripts/</code></td><td>The first-download size check.</td></tr>
@@ -221,6 +248,8 @@ flowchart TD
   <section><span class="eyebrow">Jargon</span><h2>Words to know</h2>
     <div class="panel"><table><tbody>
       <tr><td><strong>Canvas</strong></td><td>A rectangle on the page that code draws pixels on, like a whiteboard.</td></tr>
+      <tr><td><strong>globalAlpha</strong></td><td>The canvas setting for how see-through the next thing you draw is, from 1 (solid) to 0 (invisible).</td></tr>
+      <tr><td><strong>Pointer</strong></td><td>Whatever points at the screen: a mouse, a finger or a pen.</td></tr>
       <tr><td><strong>Engine</strong></td><td>In this project: the class that owns one toy's canvas and draws each frame.</td></tr>
       <tr><td><strong>Pure function</strong></td><td>A function that only turns inputs into outputs, with no side effects, so it's easy to test.</td></tr>
       <tr><td><strong>Frame budget</strong></td><td>At 60 frames a second, each frame must be drawn in under 16.7 milliseconds.</td></tr>
@@ -251,7 +280,7 @@ flowchart TD
   <section><span class="eyebrow">Progress</span><h2>What's done and what's next</h2>
     <div class="panel"><table><thead><tr><th>Milestone</th><th>What it adds</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>1. Page frame + Fourier</td><td>The page itself, and the first toy: spinning circles that draw any shape, including yours. With a checked guess, share links, and light and dark themes.</td><td><span class="status">built, not online</span></td></tr>
+        <tr><td>1. Page frame + Fourier</td><td>The page itself, and the first toy: spinning circles that draw any shape, including yours. With a checked guess for the π, the star and the heart, share links, and light and dark themes.</td><td><span class="status">built, not online</span></td></tr>
         <tr><td>2. Matrix + Taylor</td><td>A grid that bends with a matrix, and polynomials that hug a curve.</td><td><span class="status next">next</span></td></tr>
         <tr><td>3. Mandelbrot + Julia</td><td>A deep-zoom fractal on the graphics card, with the float32 / float64 switch.</td><td><span class="status next">later</span></td></tr>
         <tr><td>4. Galton board</td><td>Balls bouncing through pins into a bell curve.</td><td><span class="status next">later</span></td></tr>
@@ -269,13 +298,15 @@ flowchart TD
       <details><summary>A drawing is refused with "Too short to trace"</summary><div><p>It had fewer than 20 recorded points, or was smaller than a tenth of the stage. Drawing mode is still on, so draw a bigger loop.</p></div></details>
       <details><summary>"Copy link" says "Couldn't copy"</summary><div><p>The browser blocked the clipboard. The link is shown in a box and already selected, so copy it by hand.</p></div></details>
       <details><summary>A share link opens the π instead of the drawing</summary><div><p>That's on purpose: the link was cut off, edited, too big, or from an unknown version. The toy refuses it safely instead of crashing. Copy the link again from the toy.</p></div></details>
-      <details><summary>My guess disappeared</summary><div><p>You loaded another shape. The question is about the π, so a star, a heart, a new drawing or a share link ends the round. Pick a range to start again.</p></div></details>
+      <details><summary>My guess disappeared</summary><div><p>You loaded another shape. The question is about the shape on the stage, so another shape, a new drawing or a share link ends the round. On the π, the star or the heart, pick a range to start again.</p></div></details>
+      <details><summary>There is no question above my drawing</summary><div><p>On purpose: only the π, the star and the heart have a guess. The empty space keeps the stage from jumping. Press one of those three shapes to get a question back.</p></div></details>
+      <details><summary>The curve appears all at once instead of being drawn</summary><div><p>You moved the slider, which shows the whole curve for that number of circles. To watch a π, star or heart being drawn from the start, press its button again while the toy is playing.</p></div></details>
       <details><summary>The toy stops moving when I scroll away</summary><div><p>On purpose too: the engine pauses when its canvas is off screen or the tab is hidden, to save battery. It carries on when you come back.</p></div></details>
-      <details><summary>The toy starts paused on my device</summary><div><p>Your device asks for reduced motion, so the toy starts paused and shows the finished curve. Press Play to start it.</p></div></details>
+      <details><summary>The toy starts paused on my device</summary><div><p>Your device asks for reduced motion, so the toy starts paused and shows the finished curve. Shapes also switch with no fade. Press Play to start it.</p></div></details>
     </div>
   </section>
 
-  <footer>Math Toys · updated 2026-12-25, at the close of milestone 1 (page frame + Fourier) · source: <code>docs/guide.html</code></footer>
+  <footer>Math Toys · updated 2026-12-29, at the second close of milestone 1 (page frame + Fourier) · source: <code>docs/guide.html</code></footer>
 </div>
 
 <script>

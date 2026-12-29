@@ -2,6 +2,46 @@
 
 Full entries, newest first. The rules that apply are the one-line versions in `docs/decisions.md`. D-001 to D-020 are marked `(project-design)` there: they come from the project design session, before this milestone, and are kept in this file too.
 
+## D-029: The "clear" line stays at 2.5% (2026-12-29)
+Question: do the shapes look clear to the eye at the moment the math calls them clear? (page-frame-fourier milestone, Mohannad's hand test)
+Options considered: A. keep the line at 2.5%; B. make it stricter; C. make it looser.
+Decision: A. Mohannad looked at pictures of Star at 4 circles, Heart at 7 and π at 14 and confirmed they look clear. `CLEAR_THRESHOLD` stays 0.025.
+Why: his eye agrees with the math.
+Applies to: `CLEAR_THRESHOLD` in the Fourier toy's `math.ts` (page-frame-fourier, criteria 16 and 17).
+
+## D-028: The slider gives small numbers more room (2026-12-29)
+Question: how does the Fourier slider spread 1 to 256 circles along its track? (page-frame-fourier milestone, Mohannad's hand test)
+Options considered: A. more room for small numbers; B. a wider, evenly spaced slider on its own row; C. keep the scale as built.
+Decision: A. The first half of the track covers about 1 to 32 circles and the second half the rest, up to 256. Arrow keys still move one circle at a time, Home and End go to 1 and 256, and screen readers hear the real number of circles. The label keeps the same width whatever the number, so the slider never moves while it is dragged.
+Why: one pixel jumped 1 to 3 circles, and the numbers that matter (4, 7 and 14) sat in the first few pixels.
+Applies to: the Fourier toy's slider and its label (page-frame-fourier, criterion 11).
+
+## D-027: Moving the slider shows the whole curve (2026-12-29)
+Question: what happens to the traced curve when the visitor moves the slider? (page-frame-fourier milestone, Mohannad's hand test)
+Options considered: A. show the whole curve; B. show it while dragging and draw it again after letting go; C. clear it at every move, as built.
+Decision: A. When the slider moves, the whole traced curve for that number of circles appears at once and changes with the drag. The circles keep running along it, as after a finished loop. The 9-second drawing from the start still happens when a shape first loads and when a guess round starts. This replaces the part of D-022 that cleared the trace on a slider move; the rest of D-022 stays.
+Why: the page asks people to watch for the moment the shape appears, and with C they could not see it.
+Applies to: the Fourier engine and its stage (page-frame-fourier, criteria 11 and 12).
+
+## D-026: Quick fade between shapes (2026-12-29)
+Question: how does the stage change from one shape to another, and why does it jump when a guess ends? (page-frame-fourier milestone, Mohannad's hand test)
+Options considered: A. a quick fade; B. morph the outline and the circles, about half a second; C. keep the instant switch.
+Decision: A. When another shape loads (a chip, an accepted drawing, or a share link opened on the page), the old shape fades out while the new one fades in, over about 250 ms. With reduced motion the switch is instant. The stage never moves when a guess starts or ends: the reply line keeps room for its longest text at every width.
+Why: the hard cut looked glitchy, and on a phone the stage jumped 24 px when a guess ended. The fade is a small change with little risk.
+Applies to: the Fourier engine, its stage and the predict prompt's reply line (page-frame-fourier, criteria 13, 15, 19 and 25; docs/design.md, Motion).
+
+## D-025: The guess follows the shape (2026-12-29)
+Question: which shapes have a guess? As built, the prompt asks only about π. (page-frame-fourier milestone, Mohannad's hand test)
+Options considered: A. π, Star and Heart; B. every shape; C. only π, as built.
+Decision: A. Each of the three has a guess, with the same three ranges (1–8, 9–25, 26–256).
+- The question reads "How many circles does it take to draw a clear π?", "… a clear star?" or "… a clear heart?". The reply lines name the shape the same way: "the π", "the star", "the heart".
+- The math checks each one: Star is clear at 4 circles, Heart at 7 and π at 14.
+- Choosing a range keeps the current shape, sets the slider to 1 circle and starts playing.
+- Loading a different shape still ends the round (D-024), and the question changes to the new shape. Pressing the current shape's own chip keeps the round. This widens D-024, which named only the π chip.
+- For the visitor's own drawing, drawn or opened from a share link, the predict prompt is hidden. Its space is kept, so the stage doesn't move.
+Why: the guess on π alone felt limited in the hand test. Own drawings are left out because their answer was nearly always 1–8, too easy to be a real guess.
+Applies to: the Fourier toy's predict prompt, shape chips, drawing mode and share links (page-frame-fourier, criteria 13 and 15 to 19, 25).
+
 ## D-024: Loading another shape ends the guess round (2026-12-25)
 Question: what happens to a guess round when the visitor loads another shape? (page-frame-fourier milestone; found by the Codex review and reproduced by the consultant)
 Options considered: A. end the round when another shape loads; B. keep the round open, as the code does now.
