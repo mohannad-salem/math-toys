@@ -635,3 +635,76 @@ test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('Fourier exhibit: the stage stays still (D-026)', () => {
+  for (const width of [320, 390, 1280]) {
+    test(`the stage does not move through guesses, reveals, shape changes and the hidden prompt at ${width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(page.locator('.predict')).toBeVisible();
+      await page.locator('#fourier').scrollIntoViewIfNeeded();
+      const stageTop = () =>
+        page
+          .locator('.stage-box')
+          .evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+      const promptHeight = () =>
+        page.locator('.predict').evaluate((el) => el.getBoundingClientRect().height);
+      const top = await stageTop();
+      const height = await promptHeight();
+      const same = async () => {
+        expect(await stageTop()).toBe(top);
+        expect(await promptHeight()).toBe(height);
+      };
+      const slider = page.getByRole('slider');
+
+      for (const shape of ['π', 'Star', 'Heart']) {
+        await page.getByRole('button', { name: shape, exact: true }).click();
+        await same();
+        for (const range of ['1–8', '9–25', '26–256']) {
+          await page.getByRole('button', { name: range }).click();
+          await same();
+          await slider.focus();
+          await page.keyboard.press('End');
+          await expect(page.locator('.predict-reply').first()).toContainText('became clear');
+          await same();
+        }
+      }
+
+      // The own drawing hides the prompt, from everyone, and keeps its space.
+      await page.getByRole('button', { name: 'Draw your own' }).click();
+      await dragLoop(page, 80);
+      await page.mouse.up();
+      const prompt = page.locator('.predict');
+      await expect(prompt).toHaveAttribute('aria-hidden', 'true');
+      await expect(prompt).toBeHidden();
+      await same();
+      await expect(page.getByRole('button', { name: '1–8' })).toBeHidden();
+      await page.getByRole('button', { name: 'Star', exact: true }).click();
+      await expect(prompt).toBeVisible();
+      await same();
+    });
+  }
+
+  test('reduced motion switches shapes with no fade, and a fade ends on the last shape', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    for (const name of ['Star', 'Heart', 'π', 'Star']) {
+      await page.getByRole('button', { name, exact: true }).click();
+    }
+    await expect(page.getByRole('button', { name: 'Star', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.locator('.predict-q').first()).toHaveText(
+      'How many circles does it take to draw a clear star?',
+    );
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'Heart', exact: true }).click();
+    await expect(page.locator('.predict-q').first()).toHaveText(
+      'How many circles does it take to draw a clear heart?',
+    );
+  });
+});

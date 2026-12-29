@@ -7,7 +7,7 @@ import Fourier from './Fourier';
 import { FourierEngine } from './engine';
 import {
   GUESS_RANGES,
-  clearAt,
+  CLEAR_AT,
   decodeShareState,
   encodeShareState,
   getPresetShape,
@@ -22,6 +22,8 @@ interface Tally {
   listeners: number;
   timers: Set<number>;
 }
+
+const clearAt = CLEAR_AT.pi;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -351,8 +353,8 @@ describe('Fourier exhibit: predict prompt (criteria 18, 19)', () => {
     });
   }
   const reply = () => container.querySelector('.predict-reply') as HTMLElement;
-  const rightRange = () => GUESS_RANGES.find((r) => isGuessInRange(r)) as GuessRange;
-  const wrongRange = () => GUESS_RANGES.find((r) => !isGuessInRange(r)) as GuessRange;
+  const rightRange = () => GUESS_RANGES.find((r) => isGuessInRange(r, clearAt)) as GuessRange;
+  const wrongRange = () => GUESS_RANGES.find((r) => !isGuessInRange(r, clearAt)) as GuessRange;
 
   it('shows the tag, the question and the three range chips', () => {
     mount();
@@ -367,32 +369,36 @@ describe('Fourier exhibit: predict prompt (criteria 18, 19)', () => {
     unmount();
   });
 
-  it('a guess presses the chip, loads π, resets the slider to 1 and keeps playing', () => {
+  it('a guess presses the chip, keeps the shape, resets the slider to 1 and keeps playing (criterion 3)', () => {
     mount();
     setSlider(60);
     click(button('Pause'));
     click(button('Star'));
+    setSlider(60);
     const range = wrongRange();
     click(button(range.label));
     expect(button(range.label).getAttribute('aria-pressed')).toBe('true');
-    expect(button('π').getAttribute('aria-pressed')).toBe('true');
-    expect(button('Star').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Star').getAttribute('aria-pressed')).toBe('true');
+    expect(button('π').getAttribute('aria-pressed')).toBe('false');
     expect(button('Pause')).toBeTruthy();
     expect(container.querySelector('input[type="range"]')?.closest('label')?.textContent).toBe(
       'Circles 1 / 256',
     );
     expect(reply().textContent).toBe(
-      `Your guess: ${range.label}. The slider is back at 1 circle. Drag it up and watch for the moment the π appears.`,
+      `Your guess: ${range.label}. The slider is back at 1 circle. Drag it up and watch for the moment the star appears.`,
     );
     unmount();
   });
 
-  it('a guess starts the π over at 1 circle and traces it from the start (criterion 5)', () => {
+  it('a guess starts the current shape over at 1 circle, with no new shape and no fade (criteria 3, 7)', () => {
     const setCircles = vi.spyOn(FourierEngine.prototype, 'setCircles');
+    const setShape = vi.spyOn(FourierEngine.prototype, 'setShape');
     mount();
     setSlider(60);
     setCircles.mockClear();
+    setShape.mockClear();
     click(button(wrongRange().label));
+    expect(setShape).not.toHaveBeenCalled();
     expect(setCircles).toHaveBeenCalledTimes(1);
     expect(setCircles).toHaveBeenLastCalledWith(1, { restartTrace: true });
     unmount();
@@ -723,5 +729,147 @@ describe('Fourier exhibit: share link', () => {
     const removed = remove.mock.calls.filter(([type]) => type === 'hashchange');
     expect(removed).toHaveLength(1);
     expect(removed[0][1]).toBe(added[0][1]);
+  });
+});
+
+describe('Fourier exhibit: a guess for every shape (criteria 1 to 5)', () => {
+  const reply = () => container.querySelector('.predict-reply') as HTMLElement;
+  const question = () => container.querySelector('.predict-q')?.textContent;
+  const prompt = () => container.querySelector('.predict') as HTMLElement;
+  function setSlider(value: number): void {
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(slider, String(trackScale(1, 256, 32).toPosition(value)));
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+  const cases = [
+    { chip: 'π', id: 'pi', word: 'π' },
+    { chip: 'Star', id: 'star', word: 'star' },
+    { chip: 'Heart', id: 'heart', word: 'heart' },
+  ] as const;
+
+  for (const { chip, id, word } of cases) {
+    it(`${chip}: the question and both replies name it, and the answer is ${CLEAR_AT[id]}`, () => {
+      mount();
+      click(button(chip));
+      expect(question()).toBe(`How many circles does it take to draw a clear ${word}?`);
+      const right = GUESS_RANGES.find((r) => isGuessInRange(r, CLEAR_AT[id])) as GuessRange;
+      const wrong = GUESS_RANGES.find((r) => !isGuessInRange(r, CLEAR_AT[id])) as GuessRange;
+      click(button(right.label));
+      expect(reply().textContent).toBe(
+        `Your guess: ${right.label}. The slider is back at 1 circle. Drag it up and watch for the moment the ${word} appears.`,
+      );
+      setSlider(CLEAR_AT[id] - 1);
+      expect(reply().textContent).toContain('Your guess:');
+      setSlider(CLEAR_AT[id]);
+      expect(reply().textContent).toBe(
+        `The ${word} became clear at ${CLEAR_AT[id]} circles. You guessed ${right.label}, so you were right.`,
+      );
+      click(button(wrong.label));
+      setSlider(256);
+      expect(reply().textContent).toBe(
+        `The ${word} became clear at ${CLEAR_AT[id]} circles. You guessed ${wrong.label}, so not quite this time.`,
+      );
+      unmount();
+    });
+  }
+
+  it('pins the three answers: star 4, heart 7, π 14', () => {
+    expect(CLEAR_AT).toEqual({ pi: 14, star: 4, heart: 7 });
+  });
+
+  it("the shape's own chip keeps the round; another shape ends it and changes the question (criterion 4)", () => {
+    mount();
+    click(button('Star'));
+    click(button(GUESS_RANGES[0].label));
+    click(button('Star'));
+    expect(button(GUESS_RANGES[0].label).getAttribute('aria-pressed')).toBe('true');
+    expect(reply().textContent).toContain('Your guess:');
+    click(button('Heart'));
+    expect(button(GUESS_RANGES[0].label).getAttribute('aria-pressed')).toBe('false');
+    expect(reply().textContent).toBe('');
+    expect(question()).toBe('How many circles does it take to draw a clear heart?');
+    unmount();
+  });
+
+  it('hides the whole prompt for the own drawing, also from keyboard and screen readers, and a preset chip brings it back (criterion 5)', () => {
+    mount();
+    expect(prompt().hasAttribute('inert')).toBe(false);
+    expect(prompt().getAttribute('aria-hidden')).toBeNull();
+    vi.spyOn(FourierEngine.prototype, 'startDrawing').mockImplementation((handlers) => {
+      (handlers as { onResult: (r: unknown) => void }).onResult('accepted');
+    });
+    click(button('Draw your own'));
+    expect(prompt().hasAttribute('inert')).toBe(true);
+    expect(prompt().getAttribute('aria-hidden')).toBe('true');
+    expect(prompt().className).toContain('predict--hidden');
+    // Its space is kept: the prompt is still in the page, with its full content.
+    expect(prompt().querySelectorAll('[aria-label="Your guess"] button')).toHaveLength(3);
+    click(button('Heart'));
+    expect(prompt().hasAttribute('inert')).toBe(false);
+    expect(prompt().getAttribute('aria-hidden')).toBeNull();
+    unmount();
+  });
+
+  it('hides the prompt for a link opened on first load, and keeps its space', () => {
+    location.hash = `#fourier=${encodeShareState(getPresetShape('heart'))}`;
+    mount();
+    expect(prompt().hasAttribute('inert')).toBe(true);
+    expect(prompt().getAttribute('aria-hidden')).toBe('true');
+    location.hash = '';
+    unmount();
+  });
+
+  it('keeps room for the longest question and reply of all three shapes', () => {
+    mount();
+    const sizers = [...container.querySelectorAll('.predict-sizer')];
+    const texts = sizers.map((n) => n.textContent ?? '');
+    for (const { word } of cases) {
+      expect(texts).toContain(`How many circles does it take to draw a clear ${word}?`);
+      expect(texts.some((t) => t.startsWith(`The ${word} became clear at`))).toBe(true);
+      expect(texts.some((t) => t.includes(`moment the ${word} appears`))).toBe(true);
+    }
+    expect(sizers.every((n) => n.getAttribute('aria-hidden') === 'true')).toBe(true);
+    unmount();
+  });
+});
+
+describe('Fourier exhibit: the fade between shapes (criterion 7)', () => {
+  const lastShapeOptions = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.at(-1)?.[1];
+
+  it('another shape fades; the current shape\'s own chip does not', () => {
+    const setShape = vi.spyOn(FourierEngine.prototype, 'setShape');
+    mount();
+    click(button('Star'));
+    expect(lastShapeOptions(setShape)).toEqual({ fade: true });
+    click(button('Star'));
+    expect(lastShapeOptions(setShape)).toEqual({ fade: false });
+    click(button('Heart'));
+    expect(lastShapeOptions(setShape)).toEqual({ fade: true });
+    unmount();
+  });
+
+  it('a link opened on the page fades; a bad link fades only if another shape was showing', () => {
+    const setShape = vi.spyOn(FourierEngine.prototype, 'setShape');
+    mount();
+    const open = (hash: string) =>
+      act(() => {
+        location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+    open('#fourier=v1.@@@');
+    expect(lastShapeOptions(setShape)).toEqual({ fade: false });
+    open(`#fourier=${encodeShareState(getPresetShape('heart'))}`);
+    expect(lastShapeOptions(setShape)).toEqual({ fade: true });
+    open('#fourier=v1.@@@');
+    expect(lastShapeOptions(setShape)).toEqual({ fade: true });
+    click(button('Star'));
+    click(button('π'));
+    open('#fourier=v1.@@@');
+    expect(lastShapeOptions(setShape)).toEqual({ fade: false });
+    location.hash = '';
+    unmount();
   });
 });

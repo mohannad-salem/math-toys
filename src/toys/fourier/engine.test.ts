@@ -735,3 +735,111 @@ describe('FourierEngine drawing mode', () => {
   });
 });
 
+
+describe('FourierEngine fade between shapes (D-026)', () => {
+  const alphas = (calls: Calls): number[] =>
+    calls.filter((c) => c.name === 'set:globalAlpha').map((c) => c.args[0] as number);
+
+  it('fades the old shape out and the new one in over 250 ms, then draws normally', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    calls.length = 0;
+    engine.setShape(math.STAR_POINTS, { fade: true });
+    env.step(); // first frame of the fade: start of it
+    const first = alphas(calls);
+    // Old shape at full strength, new shape not visible yet.
+    expect(first.slice(1, 3)).toEqual([1, 0]);
+    calls.length = 0;
+    env.step(125);
+    const mid = alphas(calls);
+    expect(mid[1]).toBeCloseTo(0.5, 2);
+    expect(mid[2]).toBeCloseTo(0.5, 2);
+    calls.length = 0;
+    env.step(130);
+    env.step(16);
+    calls.length = 0;
+    env.step(16);
+    // Done: a single shape, drawn at full strength.
+    expect(alphas(calls).every((a) => a === 1)).toBe(true);
+    expect(engine.getShape()).toEqual(prepareShape(math.STAR_POINTS));
+  });
+
+  it('does not fade without the option, or with reduced motion', () => {
+    for (const config of [{ reduced: false, fade: false }, { reduced: true, fade: true }]) {
+      const { env, calls, engine } = setup({ reduced: config.reduced });
+      env.step();
+      calls.length = 0;
+      engine.setShape(math.STAR_POINTS, { fade: config.fade });
+      env.step();
+      env.step(50);
+      expect(alphas(calls).every((a) => a === 1)).toBe(true);
+    }
+  });
+
+  it('fades while paused, then stops asking for frames', () => {
+    const { env, engine } = setup();
+    env.step();
+    engine.pause();
+    env.step();
+    engine.setShape(math.HEART_POINTS, { fade: true });
+    for (let i = 0; i < 40; i += 1) env.step(16);
+    expect(env.frames.size).toBe(0);
+    engine.destroy();
+  });
+
+  it('ends on the last shape after several quick switches', () => {
+    const { env, calls, engine } = setup();
+    env.step();
+    engine.setShape(math.STAR_POINTS, { fade: true });
+    env.step(40);
+    engine.setShape(math.HEART_POINTS, { fade: true });
+    env.step(40);
+    engine.setShape(PI_POINTS, { fade: true });
+    env.step(40);
+    engine.setShape(math.STAR_POINTS, { fade: true });
+    for (let i = 0; i < 30; i += 1) env.step(16);
+    calls.length = 0;
+    env.step(16);
+    expect(alphas(calls).every((a) => a === 1)).toBe(true);
+    expect(engine.getShape()).toEqual(prepareShape(math.STAR_POINTS));
+  });
+
+  it('leaves nothing running when destroyed in the middle of a fade', () => {
+    const { env, engine } = setup();
+    env.step();
+    engine.setShape(math.STAR_POINTS, { fade: true });
+    env.step(60);
+    expect(env.leftRunning).toBeGreaterThan(0);
+    engine.destroy();
+    expect(env.leftRunning).toBe(0);
+  });
+
+  it('fades out the stroke of an accepted drawing, not the hidden old shape', () => {
+    const env = new FakeEnv();
+    const { canvas, calls, fire } = fakeCanvas();
+    const engine = new FourierEngine(canvas, { env });
+    engine.setShape(PI_POINTS);
+    engine.start();
+    env.step();
+    engine.startDrawing({ onResult: () => undefined });
+    fire('pointerdown', 280, 150);
+    for (let i = 1; i <= 40; i += 1) {
+      const a = (i / 40) * 2 * Math.PI;
+      fire('pointermove', 200 + 80 * Math.cos(a), 150 + 80 * Math.sin(a));
+    }
+    fire('pointerup', 280, 150);
+    calls.length = 0;
+    env.step();
+    // The first fading frame draws the stroke alone (3.2 px) at full strength, then the new shape.
+    const names = calls.map((c) => `${c.name}:${String(c.args[0])}`);
+    const strokeAt = names.indexOf('set:lineWidth:3.2');
+    const targetAt = names.indexOf('set:lineWidth:1.25');
+    expect(strokeAt).toBeGreaterThan(-1);
+    expect(strokeAt).toBeLessThan(targetAt);
+    expect(engine.drawing).toBe(false);
+    for (let i = 0; i < 30; i += 1) env.step(16);
+    calls.length = 0;
+    env.step(16);
+    expect(alphas(calls).every((a) => a === 1)).toBe(true);
+  });
+});
