@@ -75,7 +75,7 @@ Scale: 12 / 14 / 15 / 17 / 19 / 22 / 24 / 44, plus the display sizes above.
 ## Components
 
 - **Toy section:** a 3 px rule on top. Then the exhibit number and title, with a wall label beside them: a 3 px left border in the toy's colour, a bold name and year, then one line. Then the stage on the left and the notes on the right (D-001 order).
-- **Predict prompt:** the tag "Predict" in the toy's text colour, the question in Archivo 24 px, then answer chips. The reply line under them is a live region for screen readers. Every prediction has exactly one right answer, which the math checks. When the answer is a number, the choices are ranges (D-017).
+- **Predict prompt:** the tag "Predict" in the toy's text colour, the question in Archivo 24 px, then answer chips. The reply line under them is a live region for screen readers. Every prediction has exactly one right answer, which the math checks. When the answer is a number, the choices are ranges (D-017). In Fourier, the question and the reply name the current shape (π, star or heart); for the visitor's own drawing the prompt is hidden and its space is kept (D-025). Fourier's reply line keeps room for its longest text at every width, so the stage never moves when a guess starts or ends (D-026).
 - **Theme switch:** a ghost button in the header that names the other theme ("Dark" or "Light"). The page follows the device until the visitor uses it; after that, their choice is remembered (D-018). The theme is applied before the page first draws, so it never flashes the wrong theme.
 - **Stage (canvas):** `surface` background, no border, 4:3 on wide screens and 1:1 on phones. A small mono label in the top left ("EXHIBIT 01 · LIVE") with a square in the toy's colour.
 - **Buttons:** at least 44 × 44 px, Archivo 700 14 px uppercase, square corners.
@@ -84,7 +84,7 @@ Scale: 12 / 14 / 15 / 17 / 19 / 22 / 24 / 44, plus the display sizes above.
   - Ghost: 2 px `soft-line` outline (Copy link, theme switch).
   - Chips: like secondary; when pressed (`aria-pressed="true"`), they use the toy's pressed fill and text.
   - No destructive buttons in version one.
-- **Slider:** the browser's own range input, at least 44 px tall, coloured with the toy's colour. The label sits beside it with the value in mono ("Circles 12 / 256").
+- **Slider:** the browser's own range input, at least 44 px tall, coloured with the toy's colour. The label sits beside it with the value in mono ("Circles 12 / 256"). In Fourier, the first half of the track covers about 1 to 32 circles and the second half the rest, up to 256, and the label keeps the same width whatever the number, so the slider never moves while it is dragged (D-028).
 - **Folded sections ("Go deeper", "CS under the hood"):** native `details`. A 2 px `ink` rule on top, Archivo 800 20 px title, "+" closed and "–" open, at least 48 px tall.
 - **"CS under the hood" drawer:** `surface` background with a 3 px `ink` rule on top. A live frame-time readout in 24 px mono, with a bar in the toy's colour against a 16.7 ms budget. Then label and value rows split by 1 px `soft-line` dividers. It ends with one short "why" line.
 - **Hint over the stage** (for example while drawing): `bg` box, 2 px `ink` border, along the bottom of the stage.
@@ -100,6 +100,7 @@ Scale: 12 / 14 / 15 / 17 / 19 / 22 / 24 / 44, plus the display sizes above.
 ## Motion
 
 - The toys are the motion. Page parts barely move: the frame-time bar eases its width over 300 ms, and nothing else animates.
+- When another shape loads in Fourier, the old shape fades out while the new one fades in on the stage, over about 250 ms. With reduced motion the switch is instant (D-026).
 - No animation on navigation, folding or switching themes.
 - Every toy that moves on its own has a Pause button.
 - When the device asks for reduced motion, toys start paused and show the finished result (for Fourier, the whole traced shape). Visitors can still press Play.
