@@ -123,7 +123,26 @@
 
 .predict-reply {
   margin: 0;
-  min-height: 1.5em;
   color: var(--muted);
   font-size: 15px;
+}
+
+/* Every text the question or the reply can take sits in one grid cell, the unseen ones only to
+   give it height, so the stage never moves when a guess starts, ends or the shape changes (D-026). */
+.predict-stack {
+  display: grid;
+}
+
+.predict-stack > * {
+  grid-area: 1 / 1;
+}
+
+.predict-sizer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The visitor's own drawing: no prompt, but its space stays (D-025). */
+.predict--hidden {
+  visibility: hidden;
 }

@@ -307,7 +307,7 @@ export function measureGap(
 
 /**
  * Average-distance threshold (as a share of the shape's size) below which
- * the π shape counts as "clear".
+ * a preset shape counts as "clear".
  */
 export const CLEAR_THRESHOLD = 0.025;
 
@@ -328,17 +328,24 @@ export function findClearAt(
   return circles.length;
 }
 
-const PI_PREPARED = prepareShape(PRESET_SHAPES.pi, SAMPLE_COUNT);
-const PI_CIRCLES = dft(PI_PREPARED);
+function clearAtForShape(id: ShapeId): number {
+  const prepared = prepareShape(PRESET_SHAPES[id], SAMPLE_COUNT);
+  return findClearAt(prepared, dft(prepared), CLEAR_THRESHOLD);
+}
 
 /**
- * Smallest circle count k whose gap is under CLEAR_THRESHOLD for the π shape.
+ * Smallest circle count k whose gap is under CLEAR_THRESHOLD, for each preset shape (D-025).
+ * The answer to a guess comes from here, never from a typed number.
  */
-export const clearAt: number = findClearAt(PI_PREPARED, PI_CIRCLES, CLEAR_THRESHOLD);
+export const CLEAR_AT: Readonly<Record<ShapeId, number>> = {
+  pi: clearAtForShape('pi'),
+  star: clearAtForShape('star'),
+  heart: clearAtForShape('heart'),
+};
 
 /**
- * Three range choices for the π prediction prompt (D-017).
- * Set so that `clearAt` falls in exactly one range.
+ * Three range choices for the prediction prompt, the same for every shape (D-017, D-025).
+ * Set so that each shape's `CLEAR_AT` falls in exactly one range.
  */
 export const GUESS_RANGES: readonly [GuessRange, GuessRange, GuessRange] = [
   { label: '1–8', min: 1, max: 8 },
@@ -346,10 +353,7 @@ export const GUESS_RANGES: readonly [GuessRange, GuessRange, GuessRange] = [
   { label: '26–256', min: 26, max: 256 },
 ];
 
-export function isGuessInRange(
-  range: GuessRange,
-  circleCount: number = clearAt,
-): boolean {
+export function isGuessInRange(range: GuessRange, circleCount: number): boolean {
   return circleCount >= range.min && circleCount <= range.max;
 }
 

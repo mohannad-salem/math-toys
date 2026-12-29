@@ -77,6 +77,31 @@ const MIN_POINT_SPACING = 0.01;
 /** The stage's shorter side, in math units: the unit that "10% of the stage" is measured in. */
 const STAGE_SIZE = 1 / STAGE_FILL;
 
+/** The old shape fades out while the new one fades in, over about 250 ms (D-026). */
+export const FADE_MS = 250;
+
+/** Everything needed to draw one shape: the dashed target, the circles and the traced curve. */
+interface Scene {
+  readonly target: readonly Point[];
+  readonly circles: readonly Epicycle[];
+  readonly k: number;
+  readonly phase: number;
+  readonly traced: readonly Point[];
+}
+
+/** What fades out when a new shape replaces the old one: a shape's picture, or a stroke. */
+type Outgoing = { readonly scene: Scene } | { readonly stroke: readonly Point[] };
+
+export interface SetShapeOptions {
+  /**
+   * Fade from what is on the stage now to the new shape (D-026). Without it, or with reduced
+   * motion, the switch is instant.
+   */
+  readonly fade?: boolean;
+  /** A stroke to fade out instead of the current shape: the accepted drawing's own stroke. */
+  readonly fadeFrom?: readonly Point[];
+}
+
 export class FourierEngine {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -101,6 +126,13 @@ export class FourierEngine {
   /** True once a loop has finished: the whole curve stays on screen from then on (D-022). */
   private traceComplete = false;
   private fullTrace: Point[] | null = null;
+
+  /** The picture fading out, while a new shape fades in. Null when no fade is running. */
+  private outgoing: Outgoing | null = null;
+  /** Frame time when the fade started; null until the first frame after the switch. */
+  private fadeStart: number | null = null;
+  /** How far the new shape has faded in, 0 to 1. */
+  private fadeIn = 1;
 
   private frameMs = 0;
   private fps = 0;
@@ -143,7 +175,8 @@ export class FourierEngine {
   }
 
   /** Sets a new shape in math coordinates (y grows upward) and rebuilds the circles. */
-  setShape(points: readonly Point[]): void {
+  setShape(points: readonly Point[], options: SetShapeOptions = {}): void {
+    this.startFade(options);
     this.target = prepareShape(points, SAMPLE_COUNT);
     const t0 = this.env.now();
     this.circles = dft(this.target);
@@ -152,6 +185,26 @@ export class FourierEngine {
     this.restartTrace();
     this.updateGap();
     this.lifecycle.invalidate();
+  }
+
+  private startFade(options: SetShapeOptions): void {
+    this.fadeStart = null;
+    this.fadeIn = 1;
+    if (!options.fade || this.env.prefersReducedMotion()) {
+      this.outgoing = null;
+      return;
+    }
+    if (options.fadeFrom) {
+      this.outgoing = { stroke: options.fadeFrom };
+    } else if (this.circles.length > 0) {
+      this.outgoing = { scene: this.currentScene() };
+    } else {
+      this.outgoing = null;
+    }
+    if (this.outgoing) {
+      this.fadeIn = 0;
+      this.lifecycle.invalidate();
+    }
   }
 
   /** The shape now on the stage: 256 resampled points, ready to write into a share link. */
@@ -209,6 +262,8 @@ export class FourierEngine {
    */
   startDrawing(handlers: DrawingHandlers): void {
     this.drawingHandlers = handlers;
+    this.outgoing = null;
+    this.fadeIn = 1;
     this.pen = null;
     this.canvas.style.touchAction = 'none';
     this.canvas.style.cursor = 'crosshair';
@@ -296,7 +351,7 @@ export class FourierEngine {
       return;
     }
     this.endDrawing();
-    this.setShape(pen);
+    this.setShape(pen, { fade: true, fadeFrom: pen });
     this.lifecycle.play();
     handlers.onResult('accepted');
   };
@@ -325,6 +380,7 @@ export class FourierEngine {
 
   private frame(frame: FrameInfo): void {
     const started = this.env.now();
+    this.advanceFade(frame.time);
     if (this.gapStale) {
       this.gapStale = false;
       this.gap = this.target.length > 0 ? measureGap(this.target, this.circles, this.k) : 0;
@@ -370,6 +426,37 @@ export class FourierEngine {
     }
   }
 
+  /** Moves the fade on by the frame's time; asks for another frame until it is over. */
+  private advanceFade(time: number): void {
+    if (!this.outgoing) return;
+    if (this.fadeStart === null) this.fadeStart = time;
+    const progress = Math.min(1, Math.max(0, (time - this.fadeStart) / FADE_MS));
+    if (progress >= 1) {
+      this.outgoing = null;
+      this.fadeStart = null;
+      this.fadeIn = 1;
+      return;
+    }
+    this.fadeIn = progress;
+    this.lifecycle.invalidate();
+  }
+
+  /** The curve the stage shows: the part so far in the first loop, the whole curve after it. */
+  private tracedNow(running: boolean): readonly Point[] {
+    return running && !this.traceComplete ? this.trace : this.wholeTrace();
+  }
+
+  private currentScene(): Scene {
+    return {
+      target: this.target,
+      circles: this.circles,
+      k: this.k,
+      phase: this.phase,
+      // A copy, so the fading picture does not change when the new shape starts tracing.
+      traced: this.tracedNow(this.lifecycle.running).slice(),
+    };
+  }
+
   private wholeTrace(): Point[] {
     if (!this.fullTrace) {
       const points: Point[] = [];
@@ -384,6 +471,54 @@ export class FourierEngine {
   private draw(running: boolean): void {
     const ctx = this.ctx;
     const colors = CANVAS_COLORS[this.theme];
+    ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    // In drawing mode only the visitor's stroke is shown; the old shape returns afterwards.
+    if (this.drawingHandlers) {
+      if (this.pen) this.drawStroke(this.pen, colors);
+      return;
+    }
+
+    if (this.circles.length === 0) return;
+    const incoming: Scene = {
+      target: this.target,
+      circles: this.circles,
+      k: this.k,
+      phase: this.phase,
+      traced: this.tracedNow(running),
+    };
+    if (this.outgoing) {
+      ctx.globalAlpha = 1 - this.fadeIn;
+      if ('stroke' in this.outgoing) this.drawStroke(this.outgoing.stroke, colors);
+      else this.drawScene(this.outgoing.scene, colors);
+      ctx.globalAlpha = this.fadeIn;
+    }
+    this.drawScene(incoming, colors);
+    ctx.globalAlpha = 1;
+  }
+
+  private drawStroke(points: readonly Point[], colors: (typeof CANVAS_COLORS)[Theme]): void {
+    if (points.length < 2) return;
+    const ctx = this.ctx;
+    const scale = Math.min(this.width, this.height) * STAGE_FILL;
+    ctx.lineWidth = TRACE_WIDTH;
+    ctx.strokeStyle = colors.trace;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      const x = this.width / 2 + p.x * scale;
+      const y = this.height / 2 - p.y * scale;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  private drawScene(scene: Scene, colors: (typeof CANVAS_COLORS)[Theme]): void {
+    const ctx = this.ctx;
     const scale = Math.min(this.width, this.height) * STAGE_FILL;
     const cx = this.width / 2;
     const cy = this.height / 2;
@@ -391,44 +526,27 @@ export class FourierEngine {
     const px = (x: number): number => cx + x * scale;
     const py = (y: number): number => cy - y * scale;
 
-    ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
-    ctx.clearRect(0, 0, this.width, this.height);
-    if (this.circles.length === 0) return;
-
     const path = (points: readonly Point[], close: boolean): void => {
       ctx.beginPath();
       points.forEach((p, i) => (i === 0 ? ctx.moveTo(px(p.x), py(p.y)) : ctx.lineTo(px(p.x), py(p.y))));
       if (close) ctx.closePath();
     };
 
-    // In drawing mode only the visitor's stroke is shown; the old shape returns afterwards.
-    if (this.drawingHandlers) {
-      if (this.pen && this.pen.length > 1) {
-        ctx.lineWidth = TRACE_WIDTH;
-        ctx.strokeStyle = colors.trace;
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        path(this.pen, false);
-        ctx.stroke();
-      }
-      return;
-    }
-
     // Dashed target shape.
     ctx.lineWidth = 1.25;
     ctx.strokeStyle = colors.target;
     ctx.setLineDash([2, 6]);
-    path(this.target, true);
+    path(scene.target, true);
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Circles and arms at the current moment of the loop.
-    const state = evaluateEpicycles(this.circles, this.k, this.phase);
+    const state = evaluateEpicycles(scene.circles, scene.k, scene.phase);
     ctx.lineWidth = 1;
     ctx.strokeStyle = colors.helper;
     ctx.beginPath();
     for (let i = 0; i < state.centers.length; i += 1) {
-      const r = this.circles[i].amp * scale;
+      const r = scene.circles[i].amp * scale;
       if (r <= 0.6) continue;
       const c = state.centers[i];
       ctx.moveTo(px(c.x) + r, py(c.y));
@@ -447,13 +565,12 @@ export class FourierEngine {
     ctx.stroke();
 
     // Traced curve: the part so far during the first loop, the whole curve once it is done or paused.
-    const traced = running && !this.traceComplete ? this.trace : this.wholeTrace();
-    if (traced.length > 1) {
+    if (scene.traced.length > 1) {
       ctx.lineWidth = TRACE_WIDTH;
       ctx.strokeStyle = colors.trace;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      path(traced, false);
+      path(scene.traced, false);
       ctx.stroke();
     }
 

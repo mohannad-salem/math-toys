@@ -14,7 +14,7 @@ import {
   SHARE_POINT_COUNT,
   STAR_POINTS,
   centerAndScale,
-  clearAt,
+  CLEAR_AT,
   decodeShareState,
   dft,
   encodeShareState,
@@ -335,21 +335,27 @@ describe('measureGap, CLEAR_THRESHOLD, clearAt, and GUESS_RANGES', () => {
     expect(gap256).toBeLessThan(1e-9);
   });
 
-  it('pins clearAt for pi and places it in exactly one of the three guess ranges', () => {
-    const piPoints = prepareShape(PRESET_SHAPES.pi);
-    const piCircles = dft(piPoints);
+  it('pins each shape\'s clear point from the math and puts it in exactly one range (criteria 16, 17)', () => {
+    expect(CLEAR_THRESHOLD).toBe(0.025);
+    const expected = { pi: 14, star: 4, heart: 7 } as const;
+    const expectedRange = { pi: '9–25', star: '1–8', heart: '1–8' } as const;
 
-    expect(CLEAR_THRESHOLD).toBeGreaterThan(0);
-    expect(clearAt).toBe(findClearAt(piPoints, piCircles, CLEAR_THRESHOLD));
-    expect(measureGap(piPoints, piCircles, clearAt)).toBeLessThan(CLEAR_THRESHOLD);
-    if (clearAt > 1) {
-      expect(measureGap(piPoints, piCircles, clearAt - 1)).toBeGreaterThanOrEqual(
-        CLEAR_THRESHOLD,
-      );
+    for (const id of ['pi', 'star', 'heart'] as const) {
+      const points = prepareShape(PRESET_SHAPES[id]);
+      const circles = dft(points);
+      const clear = CLEAR_AT[id];
+      // The answer is worked out, not typed in: it is the first k under the threshold.
+      expect(clear).toBe(findClearAt(points, circles, CLEAR_THRESHOLD));
+      expect(measureGap(points, circles, clear)).toBeLessThan(CLEAR_THRESHOLD);
+      expect(measureGap(points, circles, clear - 1)).toBeGreaterThanOrEqual(CLEAR_THRESHOLD);
+      expect(clear).toBe(expected[id]);
+
+      const matching = GUESS_RANGES.filter((range) => isGuessInRange(range, clear));
+      expect(matching).toHaveLength(1);
+      expect(matching[0].label).toBe(expectedRange[id]);
     }
-
-    // Pinned value for CLEAR_THRESHOLD = 0.025 (2.5% of shape size)
-    expect(clearAt).toBe(14);
+    // A swapped shape would show here: the three answers are all different.
+    expect(new Set(Object.values(CLEAR_AT)).size).toBe(3);
 
     expect(GUESS_RANGES).toHaveLength(3);
     expect(GUESS_RANGES[0].min).toBe(1);
@@ -360,10 +366,6 @@ describe('measureGap, CLEAR_THRESHOLD, clearAt, and GUESS_RANGES', () => {
     for (const range of GUESS_RANGES) {
       expect(range.label.length).toBeGreaterThan(0);
     }
-
-    const matching = GUESS_RANGES.filter((range) => isGuessInRange(range, clearAt));
-    expect(matching).toHaveLength(1);
-    expect(matching[0].label).toBe('9–25');
   });
 
   it('returns 0 gap for empty or zero-size targets and handles evaluateEpicycles bounds', () => {

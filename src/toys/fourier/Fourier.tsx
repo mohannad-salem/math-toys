@@ -9,7 +9,7 @@ import { Slider } from '../../shared/ui/Slider';
 import { DEFAULT_CIRCLES, FourierEngine, type DrawingResult, type FourierStats } from './engine';
 import {
   SAMPLE_COUNT,
-  clearAt,
+  CLEAR_AT,
   decodeShareState,
   encodeShareState,
   getPresetShape,
@@ -139,6 +139,11 @@ export default function Fourier({ theme }: ToyProps) {
   // Counts blocked copies, so the field is focused and selected after every one of them.
   const [blockedTaps, setBlockedTaps] = useState(0);
   const drawing = hint !== null;
+  // The hashchange listener is added once, so it reads the shape on the stage through a ref.
+  const shapeRef = useRef<ShapeId | null>(shape);
+  useEffect(() => {
+    shapeRef.current = shape;
+  }, [shape]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -180,8 +185,11 @@ export default function Fourier({ theme }: ToyProps) {
       setHint(null);
       setManualLink(null);
       setRound(null);
+      // A good link always replaces what is showing, so it fades. A bad link gives the default
+      // view and fades only when another shape was showing (D-026).
+      const fade = points !== null || shapeRef.current !== 'pi';
       setShape(points ? null : 'pi');
-      engine.setShape(points ?? getPresetShape('pi'));
+      engine.setShape(points ?? getPresetShape('pi'), { fade });
       setK(DEFAULT_CIRCLES);
       engine.setCircles(DEFAULT_CIRCLES, { restartTrace: true });
       const play = !prefersReducedMotion();
@@ -251,7 +259,9 @@ export default function Fourier({ theme }: ToyProps) {
     engineRef.current?.setCircles(next);
     // The first time the slider reaches the clear point after a guess, the reply reveals it.
     setRound((current) =>
-      current && !current.revealed && next >= clearAt ? { ...current, revealed: true } : current,
+      current && !current.revealed && shape !== null && next >= CLEAR_AT[shape]
+        ? { ...current, revealed: true }
+        : current,
     );
   };
 
@@ -282,8 +292,7 @@ export default function Fourier({ theme }: ToyProps) {
     if (!engine) return;
     stopDrawing();
     setManualLink(null);
-    setShape('pi');
-    engine.setShape(getPresetShape('pi'));
+    // A guess keeps the current shape and only starts its trace again (D-025).
     setK(1);
     engine.setCircles(1, { restartTrace: true });
     engine.play();
@@ -294,16 +303,18 @@ export default function Fourier({ theme }: ToyProps) {
   const chooseShape = (id: ShapeId) => {
     stopDrawing();
     setManualLink(null);
-    // Another shape ends the guess round; the π chip keeps it (D-024).
-    if (id !== 'pi') setRound(null);
+    // Another shape ends the round and fades in; the shape's own chip keeps the round and loads
+    // it again with no fade (D-024, D-025, D-026).
+    const another = id !== shape;
+    if (another) setRound(null);
     setShape(id);
-    engineRef.current?.setShape(getPresetShape(id));
+    engineRef.current?.setShape(getPresetShape(id), { fade: another });
   };
 
   return (
     <>
       <div className="stage">
-        <Predict round={round} onGuess={guess} />
+        <Predict shape={shape} round={round} onGuess={guess} />
         <div className="stage-box">
           <canvas
             ref={canvasRef}
