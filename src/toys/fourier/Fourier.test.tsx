@@ -387,6 +387,17 @@ describe('Fourier exhibit: predict prompt (criteria 18, 19)', () => {
     unmount();
   });
 
+  it('a guess starts the π over at 1 circle and traces it from the start (criterion 5)', () => {
+    const setCircles = vi.spyOn(FourierEngine.prototype, 'setCircles');
+    mount();
+    setSlider(60);
+    setCircles.mockClear();
+    click(button(wrongRange().label));
+    expect(setCircles).toHaveBeenCalledTimes(1);
+    expect(setCircles).toHaveBeenLastCalledWith(1, { restartTrace: true });
+    unmount();
+  });
+
   it('tells a right guess when the slider first reaches clearAt', () => {
     mount();
     const range = rightRange();
@@ -679,6 +690,26 @@ describe('Fourier exhibit: share link', () => {
     expect(container.querySelector('.predict-reply')?.textContent).toBe('');
     // A bad link does not scroll.
     expect(scroll).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it('a link pasted into the open page traces its shape from the start at 4 circles (criterion 5)', () => {
+    const setCircles = vi.spyOn(FourierEngine.prototype, 'setCircles');
+    mount();
+    // Off 4 first, so that going back to 4 is a real change.
+    const slider = container.querySelector('input[type="range"]') as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(slider, String(trackScale(1, 256, 32).toPosition(60)));
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    setCircles.mockClear();
+    act(() => {
+      location.hash = `#fourier=${encodeShareState(getPresetShape('heart'))}`;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(setCircles).toHaveBeenCalledTimes(1);
+    expect(setCircles).toHaveBeenLastCalledWith(4, { restartTrace: true });
     unmount();
   });
 
