@@ -53,7 +53,7 @@ test.describe('Fourier exhibit: header and defaults', () => {
   }) => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-    await expect(page.getByRole('slider', { name: 'Circles 4 / 256' })).toHaveValue('4');
+    await expect(page.getByRole('slider', { name: 'Circles 4 / 256' })).toHaveAttribute('aria-valuenow', '4');
     // The rendered text is π, not the product sign Π that uppercase would draw.
     await expect(page.getByRole('button', { name: 'π' })).toHaveText('π', { useInnerText: true });
     await expect(page.getByRole('button', { name: 'Star' })).toHaveText('STAR', {
@@ -84,16 +84,60 @@ test.describe('Fourier exhibit: controls', () => {
   test('the slider runs from 1 to 256 and its label follows it (criterion 3)', async ({ page }) => {
     await page.goto('/');
     const slider = page.getByRole('slider', { name: /^Circles/ });
-    await expect(slider).toHaveAttribute('min', '1');
-    await expect(slider).toHaveAttribute('max', '256');
+    await expect(slider).toHaveAttribute('aria-valuemin', '1');
+    await expect(slider).toHaveAttribute('aria-valuemax', '256');
     await slider.focus();
     await page.keyboard.press('End');
-    await expect(page.getByRole('slider', { name: 'Circles 256 / 256' })).toHaveValue('256');
+    await expect(page.getByRole('slider', { name: 'Circles 256 / 256' })).toHaveAttribute('aria-valuenow', '256');
     await page.keyboard.press('Home');
-    await expect(page.getByRole('slider', { name: 'Circles 1 / 256' })).toHaveValue('1');
+    await expect(page.getByRole('slider', { name: 'Circles 1 / 256' })).toHaveAttribute('aria-valuenow', '1');
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByRole('slider', { name: 'Circles 2 / 256' })).toHaveValue('2');
+    await expect(page.getByRole('slider', { name: 'Circles 2 / 256' })).toHaveAttribute('aria-valuenow', '2');
+    await expect(slider).toHaveAttribute('aria-valuetext', '2');
   });
+
+  for (const size of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'phone', width: 375, height: 700 },
+  ]) {
+    test(`dragging the slider slowly from 1 past 10 and past 100 never goes back and never moves the input, at ${size.name} width (criteria 1, 2)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/');
+      const slider = page.getByRole('slider', { name: /^Circles/ });
+      await slider.scrollIntoViewIfNeeded();
+      await slider.focus();
+      await page.keyboard.press('Home');
+      await expect(slider).toHaveAttribute('aria-valuenow', '1');
+      const box = await slider.boundingBox();
+      if (!box) throw new Error('The slider has no box');
+      const y = box.y + box.height / 2;
+      await page.mouse.move(box.x + 8, y);
+      await page.mouse.down();
+      const values: number[] = [];
+      const boxes = new Set<string>();
+      for (let x = box.x + 8; x <= box.x + box.width + 4; x += 1) {
+        await page.mouse.move(x, y);
+        const now = await slider.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return { value: Number(el.getAttribute('aria-valuenow')), box: `${r.left}|${r.width}` };
+        });
+        values.push(now.value);
+        boxes.add(now.box);
+      }
+      await page.mouse.up();
+      expect(Math.max(...values)).toBe(256);
+      expect(values.some((v) => v > 10 && v < 100)).toBe(true);
+      expect(values.some((v) => v > 100)).toBe(true);
+      values.forEach((v, i) => {
+        if (i > 0) expect(v, `value at step ${i}`).toBeGreaterThanOrEqual(values[i - 1]);
+      });
+      // Every small number is easy to hit: the first 32 circles take half the track.
+      expect(values.filter((v) => v <= 32).length).toBeGreaterThan(values.length / 3);
+      expect([...boxes]).toHaveLength(1);
+    });
+  }
 
   test('Play and Pause toggle the animation, by mouse and by keyboard (criteria 4, 9)', async ({
     page,
@@ -527,7 +571,7 @@ test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
     const fresh = await context.newPage();
     await fresh.goto(link);
     await expect(fresh.getByRole('button', { name: 'Pause' })).toBeVisible();
-    await expect(fresh.getByRole('slider', { name: /^Circles/ })).toHaveValue('4');
+    await expect(fresh.getByRole('slider', { name: /^Circles/ })).toHaveAttribute('aria-valuenow', '4');
     await expect(fresh.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'false');
     await expect(fresh.getByRole('button', { name: 'Heart' })).toHaveAttribute(
       'aria-pressed',
@@ -555,7 +599,7 @@ test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
       location.hash = new URL(url).hash;
     }, link);
     await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('slider', { name: /^Circles/ })).toHaveValue('4');
+    await expect(page.getByRole('slider', { name: /^Circles/ })).toHaveAttribute('aria-valuenow', '4');
     await expect(page.locator('#fourier')).toBeInViewport();
     await page.evaluate(() => {
       location.hash = '#fourier=v1.@@@';
@@ -585,7 +629,7 @@ test.describe('Fourier exhibit: share link (criteria 23 to 26)', () => {
       await page.reload();
       await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'π' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByRole('slider', { name: /^Circles/ })).toHaveValue('4');
+      await expect(page.getByRole('slider', { name: /^Circles/ })).toHaveAttribute('aria-valuenow', '4');
       expect(await drawnPixels(page)).toBeGreaterThan(0);
     }
     expect(errors).toEqual([]);
