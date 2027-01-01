@@ -32,6 +32,7 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Antigravity permission rules for one run. A command on no allow rule is refused and ends the run. */
 function settings(config, worktrees) {
   const arg = "[^;&|`$<>()\\r\\n]"; // no chaining, no substitution
+  const name = "([A-Za-z0-9_*=-]|\\.[A-Za-z0-9_*=/\\\\-])(\\.?[A-Za-z0-9_*=/\\\\-])*\\.?";
   const deny = [
     "git(\\.exe)? +-.*", // options before the subcommand (-C, -c, --git-dir) could hide a push
     "git(\\.exe)? (push|config|remote|worktree|checkout|switch|reset|rebase|fetch|pull|clone)\\b.*",
@@ -48,8 +49,9 @@ function settings(config, worktrees) {
   );
   const allow = [
     `git (status|diff|log|show|add|commit|restore|rm|mv)( ${arg}*)?`,
-    // Read-only, relative paths only: no .., drive letters, quotes or brackets.
-    "(Get-ChildItem|Get-Content|Select-String|Test-Path|ls|dir|cat|type)( ([A-Za-z0-9_*,=-]|\\.[A-Za-z0-9_*,=/\\\\-])(\\.?[A-Za-z0-9_*,=/\\\\-])*\\.?)*",
+    // Read-only, relative paths only: no .., drive letters, quotes or brackets. Each name in a
+    // comma list starts like a first name, so "a.txt,\\b.txt" can't reach the drive's root.
+    `(Get-ChildItem|Get-Content|Select-String|Test-Path|ls|dir|cat|type)( ${name}(,${name})*)*`,
   ];
   if (config.tools.length) allow.splice(1, 0, `(${config.tools.map(escape).join("|")})( ${arg}*)?`);
   return {
@@ -71,6 +73,12 @@ function matches(file, entry) {
 function protectedPaths(config, { scaffold = false, allow = [] } = {}) {
   const list = scaffold ? ALWAYS_PROTECTED : [...ALWAYS_PROTECTED, ...AFTER_SCAFFOLD, ...config.protected];
   return list.filter((entry) => !allow.includes(entry));
+}
+
+/** The changed files Neon may not change. --allow lifts a whole entry, or one exact file that an entry covers. */
+function protectedChanges(files, config, { scaffold = false, allow = [] } = {}) {
+  const blocked = protectedPaths(config, { scaffold, allow });
+  return files.filter((file) => !allow.includes(file) && blocked.some((entry) => matches(file, entry)));
 }
 
 function rules(config, { scaffold = false, allow = [] } = {}) {
@@ -113,6 +121,12 @@ function fixPrompt(config, fixes, options) {
     `Rules:\n${rules(config, options).map((rule) => `- ${rule}`).join("\n")}`,
     ending,
   ].join("\n\n");
+}
+
+/** Every changes-requested review of the head commit, oldest first: two reviews of one commit can both hold fixes. */
+function reviewFixes(comments, owner, head) {
+  return comments.filter((c) => c.author?.login === owner && c.body.startsWith(`Reviewer: changes-requested at ${head.slice(0, 7)}`))
+    .map((c) => c.body.trim()).join("\n\n");
 }
 
 /** Problems in one commit. `identity` is "Name <email>" from the main clone's git config. */
@@ -212,12 +226,11 @@ function fix(p, t, options) {
   if (options.text) fixes = fs.readFileSync(options.text, "utf8").trim();
   else if (options.pr) {
     const owner = gh("repo", "view", "--json", "owner").owner.login;
-    const pr = gh("pr", "view", options.pr, "--json", "body,labels,headRefName,comments");
+    const pr = gh("pr", "view", options.pr, "--json", "body,labels,headRefName,headRefOid,comments");
     if (pr.headRefName !== t.state.branch) fail(`pull request #${options.pr} is on ${pr.headRefName}, not ${t.state.branch}`);
     if (!pr.labels.some((label) => label.name === "changes-requested")) fail(`pull request #${options.pr} is not labelled changes-requested`);
-    const reviews = pr.comments.filter((c) => c.author.login === owner && c.body.startsWith("Reviewer: changes-requested at "));
-    if (!reviews.length) fail("no reviewer comment asks for changes");
-    fixes = reviews.pop().body.trim();
+    fixes = reviewFixes(pr.comments, owner, pr.headRefOid);
+    if (!fixes) fail(`no reviewer comment asks for changes on the newest commit (${pr.headRefOid.slice(0, 7)})`);
   }
   if (!fixes) fail("give --pr <number> or --text <file>");
   save(t, { allow });
@@ -282,9 +295,9 @@ function check(p, t) {
   if (!commits.length) problems.push("no new commits");
   for (const commit of commits) problems.push(...commitProblems(commit, identity));
   const base = git(t.wt, "merge-base", "HEAD", `origin/milestone/${slug}`);
-  const files = git(t.wt, "diff", "--name-only", "--no-renames", base, "HEAD").split("\n").filter(Boolean);
-  const blocked = protectedPaths(p.config, { scaffold, allow });
-  for (const file of files) if (blocked.some((entry) => matches(file, entry))) problems.push(`protected path changed: ${file}`);
+  // -z: without it git puts quotes around a name with a letter like é, and it matches no protected path.
+  const files = git(t.wt, "diff", "--name-only", "-z", "--no-renames", base, "HEAD").split("\0").filter(Boolean);
+  for (const file of protectedChanges(files, p.config, { scaffold, allow })) problems.push(`protected path changed: ${file}`);
   const added = [];
   for (const file of files.filter((f) => f.split("/").pop() === "package.json")) {
     const found = packageProblems(tryGit(t.wt, "show", `${base}:${file}`), tryGit(t.wt, "show", `HEAD:${file}`), scaffold || allow.includes("package.json"));
@@ -325,7 +338,7 @@ function wait(p, t, options) {
   }
 }
 
-module.exports = { project, ticket, begin, needs, settings, matches, protectedPaths, rules, buildPrompt, fixPrompt, commitProblems, packageProblems };
+module.exports = { project, ticket, begin, needs, settings, matches, protectedPaths, protectedChanges, reviewFixes, rules, buildPrompt, fixPrompt, commitProblems, packageProblems };
 
 if (require.main === module) {
   const [step, number, ...rest] = process.argv.slice(2);

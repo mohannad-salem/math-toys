@@ -51,5 +51,8 @@ Check Apple's App Review Guidelines and Google Play's policies as they are today
 ## Store visuals (mobile, or a public site)
 30. The store listing has everything it needs: an icon, screenshots in every size the stores currently require (check Apple's and Google's docs), and any feature graphic. Store screenshots must show the real app; generated art is only for promo images and videos. If anything is missing (CHECK), write ready-to-paste prompts for it from `docs/design.md` (direction, colours, type), one for an image generator (ChatGPT) and one for a video generator (Google Veo or Flow), list the exact sizes, and say the files go in `store-assets/`.
 
+## Hand test
+31. If a rule in docs/decisions.md puts the hand tests off until release: every step on that list was done on a real build, with the date. Anything left is FAIL. Otherwise N/A.
+
 ## Report
 Write the full report to a file in the system temp folder (never the repo): FAILs first, then CHECKs, then PASS and N/A, one line each with its evidence. In chat, give the counts, every FAIL with its fix, and the CHECKs as a to-do list for Mohannad. Offer to draft issue text for the FAILs; he decides what to open. Release is ready when there are no FAILs and he has cleared every CHECK.

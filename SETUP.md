@@ -1,6 +1,6 @@
 # Setup checklist
 
-Kit v4.13. Do these once, in order. Everything runs on your own Claude account (Pro or Max), never a shared one.
+Kit v4.14. Do these once, in order. Everything runs on your own Claude account (Pro or Max), never a shared one.
 
 ## 1. Tools on your computer (Windows, in PowerShell)
 
@@ -88,7 +88,7 @@ When all boxes are ticked, start the real app with a project design session.
 
 ## 8. Habits that paid off
 
-- **Hand-test every milestone before merging it to main.** Run the app for real, click through the screens with a written script, and check the stored data. CI's startup check catches crashes on start, but not wrong behaviour. Stop the app afterwards.
+- **Hand-test every milestone before merging it to main.** Run the app for real, click through the screens with a written script, and check the stored data. CI's startup check catches crashes on start, but not wrong behaviour. Stop the app afterwards. If you would rather do one big hand test before release in a project, decide it in a design session: the rule goes in docs/decisions.md with the file that collects the steps, and `/release-check` fails until they are done.
 - **Check every recommendation for its worst case.** Ask what real thing it would hide or break, and check against real data when you can, not just reasoning.
 - **Never paste secrets into a chat or a pull request.** Edit files that hold secrets yourself. If a secret is pasted anywhere, rotate it.
 - **Run at most 3 threads at once.** Threads that edit the same files go one after the other, so 3 only helps when the work splits cleanly.
