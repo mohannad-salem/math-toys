@@ -31,7 +31,7 @@ You don't need to remember the commands on this page. Tell your consultant (an o
 - [ ] The Codex review ran on the final code and every serious finding is fixed, rebutted or decided (only you can skip it)
 - [ ] The milestone's tickets are closed, or the pull request body closes them
 - [ ] The last commit on `milestone/<slug>` is green: a passed CI run, or "CI already passed"
-- [ ] Hand test: run the app for real and click through it with a written script; check the stored data. Tests alone have missed a crash on first start
+- [ ] Hand test (or, if docs/decisions.md says one hand test before release, its steps are on that list): run the app for real and click through it with a written script; check the stored data. Tests alone have missed a crash on first start
 - [ ] Every changed screen in light and dark and at phone width matches docs/design.md
 - [ ] Skim changes under `.github/`, auth code and the example env file (no real secrets)
 - [ ] The design partner's milestone close ran, so docs/decisions.md keeps only one-line rules, and docs/guide.html is updated
@@ -51,7 +51,7 @@ A shorter path for one ticket: a CSS fix, a wording change, a missing check. It 
   1. The consultant drafts the ticket in 3 lines: expected behaviour, one thing it must not do, and the command that proves it.
   2. Run `/new-milestone <slug> small` in an ordinary `claude` session. It creates `milestone/small-<slug>` and gives you the text to paste into the Project.
   3. The coordinator starts one thread with no plan step. Review, CI and the merge run as usual.
-  4. Run `/finish-milestone <slug> codex`, then `/finish-milestone <slug> small`, then merge into main yourself.
+  4. Run `/finish-milestone small-<slug> codex`, then `/finish-milestone <slug> small`, then merge into main yourself.
 - Not for: a new screen, a data model or security change, or anything with an open design question.
 
 ## Rules for one folder
